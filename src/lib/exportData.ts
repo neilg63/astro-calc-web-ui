@@ -83,13 +83,54 @@ export function chartsByBody(charts: BulkChart[]): Sheet {
 export function chartsByRecord(charts: BulkChart[]): Sheet {
   const common = shared(charts)
   const fields = bodyFields(charts)
-  const keys: string[] = []
-  for (const chart of charts) for (const body of chart.bodies) if (!keys.includes(body.key)) keys.push(body.key)
+  const keys = bodyKeys(charts)
   const rows = charts.map((chart) => {
     const byKey = new Map(chart.bodies.map((body) => [body.key, body as unknown as Record<string, Cell>]))
     return [...common.of(chart), ...keys.flatMap((key) => fields.map((f) => byKey.get(key)?.[f] ?? ''))]
   })
   return { headers: [...common.headers, ...keys.flatMap((key) => fields.map((f) => `${snake(key)}_${f}`))], rows }
+}
+
+/** The body keys of the results, in the order they first appear. */
+export function bodyKeys(charts: BulkChart[]): string[] {
+  const keys: string[] = []
+  for (const chart of charts) for (const body of chart.bodies) if (!keys.includes(body.key)) keys.push(body.key)
+  return keys
+}
+
+/** One row for each record with only each body's longitude: `su_lng`, `mo_lng`… */
+export function chartsLongitudes(charts: BulkChart[]): Sheet {
+  const common = shared(charts)
+  const keys = bodyKeys(charts)
+  const rows = charts.map((chart) => {
+    const byKey = new Map(chart.bodies.map((body) => [body.key, body.lng]))
+    return [...common.of(chart), ...keys.map((key) => byKey.get(key) ?? '')]
+  })
+  return { headers: [...common.headers, ...keys.map((key) => `${snake(key)}_lng`)], rows }
+}
+
+/** How the charts are laid out, on screen and in what is saved or copied. */
+export type ChartListing = 'by_body' | 'by_record' | 'by_record_lng'
+
+/** The charts as a table in the listing asked for. */
+export function chartsSheet(charts: BulkChart[], listing: ChartListing): Sheet {
+  if (listing === 'by_record') return chartsByRecord(charts)
+  if (listing === 'by_record_lng') return chartsLongitudes(charts)
+  return chartsByBody(charts)
+}
+
+/**
+ * The charts as JSON items in the listing asked for. Per body: one flat object for each record
+ * and body, keyed as the CSV columns are. Per record: the records as the API gave them, bodies
+ * nested. Longitudes only: each record with `lng`, an object of longitudes by body key.
+ */
+export function chartsItems(charts: BulkChart[], listing: ChartListing): unknown[] {
+  if (listing === 'by_record') return charts
+  if (listing === 'by_record_lng') {
+    return charts.map(({ bodies, ...record }) => ({ ...record, lng: Object.fromEntries(bodies.map((body) => [body.key, body.lng])) }))
+  }
+  const sheet = chartsByBody(charts)
+  return sheet.rows.map((row) => Object.fromEntries(sheet.headers.map((header, i) => [header, row[i] ?? null])))
 }
 
 /** Comma-separated text: a cell is quoted where it holds a comma, a quote or a line break. */

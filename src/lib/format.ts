@@ -111,3 +111,11 @@ export function formatDurationWords(days: number | null | undefined, short = fal
   ].filter(Boolean)
   return `${days < 0 && total > 0 ? '-' : ''}${parts.join(' ')}`
 }
+
+/** An offset from UTC in seconds as `+hh:mm`, with the seconds where there are any: `+05:30`, `-00:25:21`. */
+export function offsetClock(seconds: number): string {
+  const total = Math.abs(Math.round(seconds))
+  const pad = (n: number) => String(n).padStart(2, '0')
+  const clock = `${pad(Math.floor(total / 3600))}:${pad(Math.floor((total % 3600) / 60))}${total % 60 ? `:${pad(total % 60)}` : ''}`
+  return `${seconds < 0 ? '-' : '+'}${clock}`
+}

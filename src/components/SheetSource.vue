@@ -2,8 +2,8 @@
 import { computed, reactive, ref, watch } from 'vue'
 import { createApiClient, extractErrorMessage } from '../api/client'
 import { usePreferencesStore } from '../stores/preferences'
-import UtcTime from './UtcTime.vue'
-import { round } from '../lib/format'
+import RecordTime from './RecordTime.vue'
+import { offsetClock, round } from '../lib/format'
 import type { SheetDateFormat, SheetMapping, SheetPreview, SheetRecord, SheetTimeFormat } from '../api/types'
 
 /**
@@ -171,14 +171,6 @@ const writtenAs = computed(() => {
   const found = preview.value?.formats?.[utcRoles.value[0] ?? '']
   return [found?.date?.pattern, found?.time?.pattern].filter(Boolean).join(', ')
 })
-
-/** An offset from UTC in seconds as `+hh:mm`, with the seconds where there are any: `+05:30`, `-00:25:21`. */
-function offsetClock(seconds: number): string {
-  const total = Math.abs(Math.round(seconds))
-  const pad = (n: number) => String(n).padStart(2, '0')
-  const clock = `${pad(Math.floor(total / 3600))}:${pad(Math.floor((total % 3600) / 60))}${total % 60 ? `:${pad(total % 60)}` : ''}`
-  return `${seconds < 0 ? '-' : '+'}${clock}`
-}
 
 /** The mapping as the API takes it, column to field: `{ partner_a_gender: 'a.tags.gender' }`. */
 function mappingOf(withFields: boolean): SheetMapping {
@@ -399,7 +391,9 @@ defineExpose({ formData })
           <b-table-column field="row" label="Row" numeric v-slot="p">{{ p.row.row }}</b-table-column>
           <b-table-column v-if="kind === 'pairs'" field="role" label="" v-slot="p">{{ p.row.role }}</b-table-column>
           <b-table-column field="ref" label="Reference" v-slot="p">{{ p.row.ref }}</b-table-column>
-          <b-table-column field="jd" label="Date (UTC)" v-slot="p"><UtcTime :value="p.row.jd" mode="utc" /></b-table-column>
+          <b-table-column field="jd" label="Date (UTC)" v-slot="p">
+            <RecordTime :value="p.row.jd" :tzo="p.row.tzo" />
+          </b-table-column>
           <b-table-column field="tzo" label="Offset" numeric v-slot="p">
             <b-tooltip class="sheet-record-offset" :label="`${p.row.tzo ?? 0} seconds from UTC`" position="is-left">{{ offsetClock(p.row.tzo ?? 0) }}</b-tooltip>
           </b-table-column>

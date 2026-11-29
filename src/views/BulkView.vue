@@ -15,10 +15,11 @@ import BodySelect from '../components/BodySelect.vue'
 import AyanamshaSelect from '../components/AyanamshaSelect.vue'
 import AspectOrbsEditor from '../components/AspectOrbsEditor.vue'
 import UtcTime from '../components/UtcTime.vue'
+import RecordTime from '../components/RecordTime.vue'
 import ResultPanel from '../components/ResultPanel.vue'
 import DegreeValue from '../components/DegreeValue.vue'
 import { round } from '../lib/format'
-import { chartsByBody, chartsByRecord, copyText, download, downloadCsv, toJsonLines, toTsv } from '../lib/exportData'
+import { bodyKeys, chartsItems, chartsSheet, copyText, download, downloadCsv, toJsonLines, toTsv, type ChartListing } from '../lib/exportData'
 import type { AspectTarget, BulkChart, BulkError, BulkLabel, BulkMatch, SheetSummary } from '../api/types'
 
 type BulkKind = 'charts' | 'pairs' | 'one-to-many' | 'many-to-many'
@@ -88,7 +89,7 @@ const reference = useReferenceStore()
 const { data, error, loading, run, lastUrl } = useEndpoint<BulkResult>(PATHS.charts)
 
 const chartRows = computed(() =>
-  (data.value?.charts ?? []).flatMap((chart) => chart.bodies.map((body) => ({ ref: chart.ref, when: chart.date, engine: chart.engine, ...body }))),
+  (data.value?.charts ?? []).flatMap((chart) => chart.bodies.map((body) => ({ ref: chart.ref, when: chart.date, tzo: chart.tzo, engine: chart.engine, ...body }))),
 )
 
 const matchRows = computed(() => {
@@ -104,34 +105,55 @@ const matchRows = computed(() => {
   )
 })
 
+/** How the charts are listed: the table on screen and every export follow it. */
+const listing = ref<ChartListing>('by_body')
+const LISTINGS: { value: ChartListing; label: string; file: string; title: string }[] = [
+  { value: 'by_body', label: 'Per record / body', file: 'by-body', title: 'One row for each record and body' },
+  { value: 'by_record', label: 'Per record, expanded', file: 'by-record', title: "One row for each record, with each body's values in its own columns: ma_lng, ma_lat…" },
+  { value: 'by_record_lng', label: 'Per record, longitudes only', file: 'longitudes', title: 'One row for each record, with one longitude column for each body: su_lng, mo_lng…' },
+]
+/** The body values shown side by side in the expanded listing; the exports hold them all. */
+const EXPANDED_FIELDS = [
+  { field: 'lng', label: 'lng' },
+  { field: 'lat', label: 'lat' },
+  { field: 'lng_speed', label: 'speed' },
+  { field: 'dist', label: 'dist' },
+] as const
+
+const chartKeys = computed(() => bodyKeys(data.value?.charts ?? []))
+/** One row for each record, its bodies by key, for the two per-record listings. */
+const recordRows = computed(() =>
+  (data.value?.charts ?? []).map((chart) => ({ ref: chart.ref, when: chart.date, tzo: chart.tzo, engine: chart.engine, bodies: Object.fromEntries(chart.bodies.map((body) => [body.key, body])) })),
+)
+
 /** What the saved files are called: after the spreadsheet the records came from, or `bulk`. */
 const exportName = computed(() => (data.value?.sheet?.file ?? 'bulk').replace(/\.[^.]+$/, '').replace(/[^\w.-]+/g, '-') || 'bulk')
 const copied = ref('')
 
-/** Saves every chart of the result, not only the page on screen, in the form asked for. */
-function saveCharts(form: 'by-body' | 'by-record' | 'json' | 'jsonl') {
+/** Saves every chart of the result, not only the page on screen, in the listing chosen. */
+function saveCharts(format: 'csv' | 'json' | 'jsonl') {
   const charts = data.value?.charts ?? []
-  const name = `${exportName.value}-charts`
-  if (form === 'by-body') downloadCsv(`${name}-by-body.csv`, chartsByBody(charts))
-  if (form === 'by-record') downloadCsv(`${name}-by-record.csv`, chartsByRecord(charts))
-  if (form === 'json') download(`${name}.json`, JSON.stringify(charts, null, 1), 'application/json')
-  if (form === 'jsonl') download(`${name}.jsonl`, toJsonLines(charts), 'application/x-ndjson')
+  const name = `${exportName.value}-charts-${LISTINGS.find((l) => l.value === listing.value)?.file ?? 'by-body'}`
+  if (format === 'csv') downloadCsv(`${name}.csv`, chartsSheet(charts, listing.value))
+  if (format === 'json') download(`${name}.json`, JSON.stringify(chartsItems(charts, listing.value), null, 1), 'application/json')
+  if (format === 'jsonl') download(`${name}.jsonl`, toJsonLines(chartsItems(charts, listing.value)), 'application/x-ndjson')
 }
 
-/** The most rows that are put on the clipboard: beyond this a paste stalls, and a file is the better way. */
-const MAX_COPY_ROWS = 50_000
-/** Rows a copy would hold: one for each record and body. */
-const copyRows = computed(() => (data.value?.charts ?? []).reduce((rows, chart) => rows + chart.bodies.length, 0))
+/** The most body values that are put on the clipboard (50,000 rows per body): beyond this a paste stalls, and a file is the better way. */
+const MAX_COPY_VALUES = 350_000
+/** Rows a copy would hold in the listing chosen, and the body values in them. */
+const copySize = computed(() => {
+  const charts = data.value?.charts ?? []
+  const bodies = charts.reduce((sum, chart) => sum + chart.bodies.length, 0)
+  return listing.value === 'by_record_lng' ? { rows: charts.length, values: bodies } : { rows: listing.value === 'by_body' ? bodies : charts.length, values: bodies * 7 }
+})
+const tooManyToCopy = computed(() => copySize.value.values > MAX_COPY_VALUES)
 
 /** Puts every row on the clipboard, tab-separated, to paste into a spreadsheet. */
 async function copyCharts() {
-  if (copyRows.value > MAX_COPY_ROWS) {
-    copied.value = `${copyRows.value.toLocaleString('en')} rows are too many to copy: download a CSV instead.`
-    setTimeout(() => (copied.value = ''), 6000)
-    return
-  }
-  const sheet = chartsByBody(data.value?.charts ?? [])
-  copied.value = (await copyText(toTsv(sheet))) ? `Copied ${sheet.rows.length} rows: paste into a spreadsheet.` : 'The browser would not allow copying: download the CSV instead.'
+  if (tooManyToCopy.value) return
+  const sheet = chartsSheet(data.value?.charts ?? [], listing.value)
+  copied.value = (await copyText(toTsv(sheet))) ? `Copied ${sheet.rows.length.toLocaleString('en')} rows: paste into a spreadsheet.` : 'The browser would not allow copying: download the CSV instead.'
   setTimeout(() => (copied.value = ''), 6000)
 }
 
@@ -244,26 +266,60 @@ function submit() {
         </p>
 
         <div v-if="(res as BulkResult).charts?.length" class="bulk-export">
+          <b-field class="bulk-export-listing">
+            <b-radio-button v-for="option in LISTINGS" :key="option.value" v-model="listing" :native-value="option.value" size="is-small" :title="option.title">{{ option.label }}</b-radio-button>
+          </b-field>
           <span class="bulk-export-label">All {{ (res as BulkResult).count }} charts:</span>
-          <b-button size="is-small" icon-left="download" title="One row for each record and body, as in the table below" @click="saveCharts('by-body')">CSV, row per body</b-button>
-          <b-button size="is-small" icon-left="download" title="One row for each record, with each body's values in its own columns: ma_lng, ma_lat…" @click="saveCharts('by-record')">CSV, row per record</b-button>
-          <b-button size="is-small" icon-left="download" title="One object for each record, with its bodies nested" @click="saveCharts('json')">JSON</b-button>
-          <b-button size="is-small" icon-left="download" title="The same, one record to a line" @click="saveCharts('jsonl')">JSONL</b-button>
-          <b-button size="is-small" icon-left="content-copy" :title="`${copyRows.toLocaleString('en')} rows, tab-separated, to paste into Google Sheets, LibreOffice Calc or Excel`" :disabled="copyRows > MAX_COPY_ROWS" @click="copyCharts">Copy all as TSV</b-button>
-          <span v-if="copyRows > MAX_COPY_ROWS" class="bulk-export-copied">{{ copyRows.toLocaleString('en') }} rows are too many to copy: download a CSV.</span>
+          <b-button size="is-small" icon-left="download" title="Download as a CSV file, in the listing chosen" @click="saveCharts('csv')">CSV</b-button>
+          <b-button
+            size="is-small"
+            icon-left="content-copy"
+            :title="`Copy ${copySize.rows.toLocaleString('en')} rows, tab-separated, to paste into Google Sheets, LibreOffice Calc or Excel`"
+            :disabled="tooManyToCopy"
+            @click="copyCharts"
+            >TSV</b-button
+          >
+          <b-button size="is-small" icon-left="download" title="Download as JSON, in the listing chosen" @click="saveCharts('json')">JSON</b-button>
+          <b-button size="is-small" icon-left="download" title="Download as JSON, one item to a line" @click="saveCharts('jsonl')">JSONL</b-button>
+          <span v-if="tooManyToCopy" class="bulk-export-copied">{{ copySize.rows.toLocaleString('en') }} rows are too many to copy: download the CSV.</span>
           <span v-if="copied" class="bulk-export-copied">{{ copied }}</span>
         </div>
 
-        <b-table v-if="(res as BulkResult).charts" :data="chartRows" striped narrowed paginated per-page="100" pagination-size="is-small">
-          <b-table-column field="ref" label="Record" v-slot="props">{{ props.row.ref }}</b-table-column>
-          <b-table-column field="when" label="Date (UTC)" v-slot="props"><UtcTime :value="props.row.when" mode="utc" /></b-table-column>
-          <b-table-column field="key" label="Body" v-slot="props"><BodyKey :value="props.row.key" /></b-table-column>
-          <b-table-column field="lng" label="Longitude" v-slot="props"><DegreeValue :value="props.row.lng" /></b-table-column>
-          <b-table-column field="lat" label="Latitude" numeric v-slot="props">{{ round(props.row.lat) }}</b-table-column>
-          <b-table-column field="lng_speed" label="Lng speed" numeric v-slot="props">{{ round(props.row.lng_speed) }}</b-table-column>
-          <b-table-column field="dist" label="Distance" numeric v-slot="props">{{ round(props.row.dist, 6) }}</b-table-column>
-          <b-table-column field="engine" label="Engine" v-slot="props">{{ props.row.engine }}</b-table-column>
-        </b-table>
+        <template v-if="(res as BulkResult).charts">
+          <b-table v-if="listing === 'by_body'" :data="chartRows" striped narrowed paginated per-page="100" pagination-size="is-small">
+            <b-table-column field="ref" label="Record" v-slot="props">{{ props.row.ref }}</b-table-column>
+            <b-table-column field="when" label="Date (UTC)" v-slot="props"><RecordTime :value="props.row.when" :tzo="props.row.tzo" /></b-table-column>
+            <b-table-column field="key" label="Body" v-slot="props"><BodyKey :value="props.row.key" /></b-table-column>
+            <b-table-column field="lng" label="Longitude" v-slot="props"><DegreeValue :value="props.row.lng" /></b-table-column>
+            <b-table-column field="lat" label="Latitude" numeric v-slot="props">{{ round(props.row.lat) }}</b-table-column>
+            <b-table-column field="lng_speed" label="Lng speed" numeric v-slot="props">{{ round(props.row.lng_speed) }}</b-table-column>
+            <b-table-column field="dist" label="Distance" numeric v-slot="props">{{ round(props.row.dist, 6) }}</b-table-column>
+            <b-table-column field="engine" label="Engine" v-slot="props">{{ props.row.engine }}</b-table-column>
+          </b-table>
+
+          <b-table v-else :key="listing" class="bulk-records-table" :data="recordRows" striped narrowed paginated per-page="100" pagination-size="is-small">
+            <b-table-column field="ref" label="Record" sticky v-slot="props">{{ props.row.ref }}</b-table-column>
+            <b-table-column field="when" label="Date (UTC)" v-slot="props"><RecordTime :value="props.row.when" :tzo="props.row.tzo" /></b-table-column>
+            <template v-for="key in chartKeys" :key="key">
+              <template v-if="listing === 'by_record'">
+                <b-table-column v-for="column in EXPANDED_FIELDS" :key="`${key}-${column.field}`" :label="`${key} ${column.label}`" :numeric="column.field !== 'lng'">
+                  <template #header><BodyKey :value="key" /> <span class="bulk-records-field">{{ column.label }}</span></template>
+                  <template #default="props">
+                    <template v-if="props.row.bodies[key]">
+                      <DegreeValue v-if="column.field === 'lng'" :value="props.row.bodies[key].lng" />
+                      <template v-else>{{ round(props.row.bodies[key][column.field], column.field === 'dist' ? 6 : undefined) }}</template>
+                    </template>
+                  </template>
+                </b-table-column>
+              </template>
+              <b-table-column v-else :label="key">
+                <template #header><BodyKey :value="key" /></template>
+                <template #default="props"><DegreeValue v-if="props.row.bodies[key]" :value="props.row.bodies[key].lng" /></template>
+              </b-table-column>
+            </template>
+            <b-table-column field="engine" label="Engine" v-slot="props">{{ props.row.engine }}</b-table-column>
+          </b-table>
+        </template>
 
         <b-table v-else :data="matchRows" striped narrowed paginated per-page="100" pagination-size="is-small">
           <b-table-column field="ref_a" label="Record A" v-slot="props">{{ props.row.ref_a }}</b-table-column>

@@ -104,7 +104,7 @@
  *                   .tag-picker-tag (a tag drawn with a tooltip, where labels are short forms),
  *                   .ayanamsha-fields-row,
  *                   .ayanamsha-fields-sidereal, .ayanamsha-select, .bulk-records, .bulk-source (radio buttons: records from JSON or from a spreadsheet), .bulk-export (the buttons that save or copy every
- *                   chart of a result: .bulk-export-label, .bulk-export-copied, what a copy reported), .bulk-sheet (the spreadsheet source in the Bulk form),
+ *                   chart of a result: .bulk-export-listing, the radio buttons for how charts are listed; .bulk-export-label, .bulk-export-copied, what a copy reported), .bulk-records-table (charts one row per record, scrolls sideways; .bulk-records-field, the value's name in a column heading), .bulk-sheet (the spreadsheet source in the Bulk form),
  *                   .sheet-source (a spreadsheet as bulk records: .sheet-source-options holds .sheet-source-file, -sheet,
  *                   -header-row and -source-row; .sheet-source-caption heads each part;
  *                   .sheet-source-preview is the scrolling table of first rows, each column headed by a .sheet-column
@@ -114,7 +114,7 @@
  *                   the tag's name where it feeds one; .sheet-source-zone says which offset from UTC the times are read with
  *                   (.sheet-source-zone-text, -offset the box for one offset for the whole sheet, -result what follows from it,
  *                   -hint the caution, shown with .is-local-looking, that locally written times may not be UTC);
- *                   .sheet-record-offset is a record's offset as +hh:mm, with the seconds in its tooltip; .sheet-source-check, .sheet-source-note,
+ *                   .record-time is a record's UTC date, with its local time and offset in the tooltip (spreadsheet preview and Bulk results); .sheet-record-offset is a record's offset as +hh:mm, with the seconds in its tooltip; .sheet-source-check, .sheet-source-note,
  *                   .sheet-source-problems, .sheet-source-records and .sheet-source-errors show how the first rows read),
  *                   .range-end-fields, .aspect-orbs-editor, .aspect-orbs-row,
  *                   .aspect-orbs-list, .aspect-orbs-name, .aspect-orbs-orb,
@@ -1458,6 +1458,7 @@
   flex: 1 1 100%;
 }
 
+#app .record-time,
 #app .sheet-record-offset {
   cursor: help;
 }
@@ -1479,4 +1480,22 @@
 
 #app .bulk-export-label {
   font-weight: 600;
+}
+
+#app .bulk-export .bulk-export-listing {
+  margin: 0 0.6rem 0 0;
+}
+
+#app .bulk-records-table .table-wrapper {
+  overflow-x: auto;
+}
+
+#app .bulk-records-table th,
+#app .bulk-records-table td {
+  white-space: nowrap;
+}
+
+#app .bulk-records-field {
+  font-weight: 400;
+  opacity: 0.7;
 }
