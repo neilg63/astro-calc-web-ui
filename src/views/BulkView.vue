@@ -18,6 +18,7 @@ import UtcTime from '../components/UtcTime.vue'
 import ResultPanel from '../components/ResultPanel.vue'
 import DegreeValue from '../components/DegreeValue.vue'
 import { round } from '../lib/format'
+import { chartsByBody, chartsByRecord, copyText, download, downloadCsv, toJsonLines, toTsv } from '../lib/exportData'
 import type { AspectTarget, BulkChart, BulkError, BulkLabel, BulkMatch, SheetSummary } from '../api/types'
 
 type BulkKind = 'charts' | 'pairs' | 'one-to-many' | 'many-to-many'
@@ -102,6 +103,37 @@ const matchRows = computed(() => {
     })),
   )
 })
+
+/** What the saved files are called: after the spreadsheet the records came from, or `bulk`. */
+const exportName = computed(() => (data.value?.sheet?.file ?? 'bulk').replace(/\.[^.]+$/, '').replace(/[^\w.-]+/g, '-') || 'bulk')
+const copied = ref('')
+
+/** Saves every chart of the result, not only the page on screen, in the form asked for. */
+function saveCharts(form: 'by-body' | 'by-record' | 'json' | 'jsonl') {
+  const charts = data.value?.charts ?? []
+  const name = `${exportName.value}-charts`
+  if (form === 'by-body') downloadCsv(`${name}-by-body.csv`, chartsByBody(charts))
+  if (form === 'by-record') downloadCsv(`${name}-by-record.csv`, chartsByRecord(charts))
+  if (form === 'json') download(`${name}.json`, JSON.stringify(charts, null, 1), 'application/json')
+  if (form === 'jsonl') download(`${name}.jsonl`, toJsonLines(charts), 'application/x-ndjson')
+}
+
+/** The most rows that are put on the clipboard: beyond this a paste stalls, and a file is the better way. */
+const MAX_COPY_ROWS = 50_000
+/** Rows a copy would hold: one for each record and body. */
+const copyRows = computed(() => (data.value?.charts ?? []).reduce((rows, chart) => rows + chart.bodies.length, 0))
+
+/** Puts every row on the clipboard, tab-separated, to paste into a spreadsheet. */
+async function copyCharts() {
+  if (copyRows.value > MAX_COPY_ROWS) {
+    copied.value = `${copyRows.value.toLocaleString('en')} rows are too many to copy: download a CSV instead.`
+    setTimeout(() => (copied.value = ''), 6000)
+    return
+  }
+  const sheet = chartsByBody(data.value?.charts ?? [])
+  copied.value = (await copyText(toTsv(sheet))) ? `Copied ${sheet.rows.length} rows: paste into a spreadsheet.` : 'The browser would not allow copying: download the CSV instead.'
+  setTimeout(() => (copied.value = ''), 6000)
+}
 
 function submit() {
   let body: unknown
@@ -206,14 +238,25 @@ function submit() {
             >
           </template>
           <template v-if="(res as BulkResult).progressed">
-            · progressed to <UtcTime :value="(res as BulkResult).progressed!.date" /> (A {{ (res as BulkResult).progressed!.a }}, B
+            · progressed to <UtcTime :value="(res as BulkResult).progressed!.date" mode="utc" /> UTC (A {{ (res as BulkResult).progressed!.a }}, B
             {{ (res as BulkResult).progressed!.b }})
           </template>
         </p>
 
+        <div v-if="(res as BulkResult).charts?.length" class="bulk-export">
+          <span class="bulk-export-label">All {{ (res as BulkResult).count }} charts:</span>
+          <b-button size="is-small" icon-left="download" title="One row for each record and body, as in the table below" @click="saveCharts('by-body')">CSV, row per body</b-button>
+          <b-button size="is-small" icon-left="download" title="One row for each record, with each body's values in its own columns: ma_lng, ma_lat…" @click="saveCharts('by-record')">CSV, row per record</b-button>
+          <b-button size="is-small" icon-left="download" title="One object for each record, with its bodies nested" @click="saveCharts('json')">JSON</b-button>
+          <b-button size="is-small" icon-left="download" title="The same, one record to a line" @click="saveCharts('jsonl')">JSONL</b-button>
+          <b-button size="is-small" icon-left="content-copy" :title="`${copyRows.toLocaleString('en')} rows, tab-separated, to paste into Google Sheets, LibreOffice Calc or Excel`" :disabled="copyRows > MAX_COPY_ROWS" @click="copyCharts">Copy all as TSV</b-button>
+          <span v-if="copyRows > MAX_COPY_ROWS" class="bulk-export-copied">{{ copyRows.toLocaleString('en') }} rows are too many to copy: download a CSV.</span>
+          <span v-if="copied" class="bulk-export-copied">{{ copied }}</span>
+        </div>
+
         <b-table v-if="(res as BulkResult).charts" :data="chartRows" striped narrowed paginated per-page="100" pagination-size="is-small">
           <b-table-column field="ref" label="Record" v-slot="props">{{ props.row.ref }}</b-table-column>
-          <b-table-column field="when" label="Date" v-slot="props"><UtcTime :value="props.row.when" /></b-table-column>
+          <b-table-column field="when" label="Date (UTC)" v-slot="props"><UtcTime :value="props.row.when" mode="utc" /></b-table-column>
           <b-table-column field="key" label="Body" v-slot="props"><BodyKey :value="props.row.key" /></b-table-column>
           <b-table-column field="lng" label="Longitude" v-slot="props"><DegreeValue :value="props.row.lng" /></b-table-column>
           <b-table-column field="lat" label="Latitude" numeric v-slot="props">{{ round(props.row.lat) }}</b-table-column>

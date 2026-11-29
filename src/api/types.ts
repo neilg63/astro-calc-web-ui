@@ -232,6 +232,8 @@ export interface RiseSetOptionsJson {
 
 export interface BulkLabel {
   ref: string
+  /** Seconds the record's own time was ahead of UTC, where it gave one. */
+  tzo?: number | null
   tags?: unknown
 }
 
@@ -298,6 +300,8 @@ export interface SheetMapping {
   a?: SheetFieldMap
   b?: SheetFieldMap
   source_row?: number
+  /** The offset from UTC, in seconds, of every time that has none of its own. */
+  tzo?: number
   /** The mapping the other way round, column to field: `{ partner_a_gender: 'a.tags.gender' }`. */
   columns?: Record<string, string | { field: string; format?: string }>
 }
