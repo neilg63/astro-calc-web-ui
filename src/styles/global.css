@@ -103,7 +103,13 @@
  *                   .tag-picker (the tag input inside .body-select and .house-system-select),
  *                   .tag-picker-tag (a tag drawn with a tooltip, where labels are short forms),
  *                   .ayanamsha-fields-row,
- *                   .ayanamsha-fields-sidereal, .ayanamsha-select, .bulk-records,
+ *                   .ayanamsha-fields-sidereal, .ayanamsha-select, .bulk-records, .bulk-source (JSON or spreadsheet), .bulk-sheet (the spreadsheet source in the Bulk form),
+ *                   .sheet-source (a spreadsheet as bulk records: .sheet-source-options holds .sheet-source-file, -sheet,
+ *                   -header-row, -date-order, -decimal-comma and -source-row; .sheet-source-caption heads each part;
+ *                   .sheet-source-preview is the scrolling table of first rows, each column headed by a .sheet-column
+ *                   (.is-mapped once it feeds a field): .sheet-column-key, its name, .sheet-column-target, the menu of
+ *                   fields, and .sheet-column-tag, the tag's name where it feeds one; .sheet-source-check, .sheet-source-note,
+ *                   .sheet-source-problems, .sheet-source-records and .sheet-source-errors show how the first rows read),
  *                   .range-end-fields, .aspect-orbs-editor, .aspect-orbs-row,
  *                   .aspect-orbs-list, .aspect-orbs-name, .aspect-orbs-orb,
  *                   .aspect-orbs-remove, .aspect-orbs-add-row,
@@ -1330,4 +1336,85 @@
 #app .indian-day-lipta-decimals {
   font-size: 0.75em;
   opacity: 0.8;
+}
+
+/* ---- Spreadsheet source of the Bulk form ---- */
+
+#app .horizontal-form .bulk-sheet {
+  flex: 1 1 100%;
+  min-width: 0;
+}
+
+#app .sheet-source-options,
+#app .sheet-source-check {
+  align-items: center;
+  display: flex;
+  flex-flow: row wrap;
+  gap: 0.75rem;
+}
+
+#app .sheet-source-options .field {
+  margin-bottom: 0;
+}
+
+#app .sheet-source-header-row input {
+  width: 4em;
+}
+
+#app .sheet-source-caption {
+  font-size: 0.8rem;
+  font-weight: 600;
+  margin: 1rem 0 0.5rem;
+}
+
+#app .sheet-source-preview {
+  border: 1px solid var(--acw-border);
+  font-size: 0.75rem;
+  max-height: 16rem;
+  overflow: auto;
+}
+
+#app .sheet-source-preview td,
+#app .sheet-source-preview th {
+  white-space: nowrap;
+}
+
+#app .sheet-source-check {
+  margin: 1rem 0;
+}
+
+#app .sheet-source-note,
+#app .sheet-source-loading {
+  font-size: 0.75rem;
+}
+
+#app .sheet-source-problems ul {
+  list-style: disc;
+  margin-left: 1.25rem;
+}
+
+#app .sheet-source-records,
+#app .sheet-source-errors {
+  font-size: 0.8rem;
+}
+
+#app .sheet-column {
+  display: flex;
+  flex-flow: column nowrap;
+  gap: 0.25rem;
+  opacity: 0.7;
+}
+
+#app .sheet-column.is-mapped {
+  opacity: 1;
+}
+
+#app .sheet-column-key {
+  font-weight: 600;
+}
+
+#app .sheet-column-target select,
+#app .sheet-column-tag {
+  font-weight: 400;
+  min-width: 9rem;
 }

@@ -4,7 +4,8 @@ import BodyKey from '../components/BodyKey.vue'
 import RunButton from '../components/RunButton.vue'
 import { ayanamshaLabel } from '../lib/zodiac'
 import { useReferenceStore } from '../stores/reference'
-import { computed, reactive, watch } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
+import SheetSource from '../components/SheetSource.vue'
 import { useEndpoint } from '../api/useEndpoint'
 import { CORE_BODY_KEYS } from '../stores/reference'
 import { aspectsParam, momentParams, useMomentForm } from '../lib/queryForms'
@@ -17,7 +18,7 @@ import UtcTime from '../components/UtcTime.vue'
 import ResultPanel from '../components/ResultPanel.vue'
 import DegreeValue from '../components/DegreeValue.vue'
 import { round } from '../lib/format'
-import type { AspectTarget, BulkChart, BulkError, BulkLabel, BulkMatch } from '../api/types'
+import type { AspectTarget, BulkChart, BulkError, BulkLabel, BulkMatch, SheetSummary } from '../api/types'
 
 type BulkKind = 'charts' | 'pairs' | 'one-to-many' | 'many-to-many'
 
@@ -44,6 +45,7 @@ const moment = useMomentForm()
 const aya = useAyanamshaKey()
 const form = reactive({
   kind: 'charts' as BulkKind,
+  source: 'json' as 'json' | 'sheet',
   body: EXAMPLES.charts,
   bodies: [...CORE_BODY_KEYS],
   bodies2: [] as string[],
@@ -53,6 +55,7 @@ const form = reactive({
 })
 const aspects = reactive<{ defs: AspectDef[] }>({ defs: prefs.aspects.map((a) => ({ ...a })) })
 const parseError = reactive({ message: '' })
+const sheet = ref<InstanceType<typeof SheetSource> | null>(null)
 
 const isAspects = computed(() => form.kind !== 'charts')
 
@@ -76,6 +79,8 @@ interface BulkResult {
   charts?: BulkChart[]
   matches?: BulkMatch[]
   errors: BulkError[]
+  /** Present when the records came from a spreadsheet. */
+  sheet?: SheetSummary
 }
 
 const reference = useReferenceStore()
@@ -100,12 +105,22 @@ const matchRows = computed(() => {
 
 function submit() {
   let body: unknown
-  try {
-    body = JSON.parse(form.body)
+  if (form.source === 'sheet') {
+    // The file goes up again with the mapping settled in the preview.
+    body = sheet.value?.formData()
+    if (!body) {
+      parseError.message = 'Choose a spreadsheet first.'
+      return
+    }
     parseError.message = ''
-  } catch (err) {
-    parseError.message = `The records are not valid JSON: ${err instanceof Error ? err.message : String(err)}`
-    return
+  } else {
+    try {
+      body = JSON.parse(form.body)
+      parseError.message = ''
+    } catch (err) {
+      parseError.message = `The records are not valid JSON: ${err instanceof Error ? err.message : String(err)}`
+      return
+    }
   }
   run(
     {
@@ -124,14 +139,14 @@ function submit() {
       // The tag filter is not applied to pairs.
       tags: form.kind === 'pairs' ? undefined : form.tags,
     },
-    { path: PATHS[form.kind], body },
+    { path: form.source === 'sheet' ? `${PATHS[form.kind]}/sheet` : PATHS[form.kind], body },
   )
 }
 </script>
 
 <template>
   <section class="view-page view-bulk">
-    <p class="view-subtitle subtitle">Charts and aspect searches over many records (POST). Record dates are UTC.</p>
+    <p class="view-subtitle subtitle">Charts and aspect searches over many records (POST), from JSON or a spreadsheet. Record dates are UTC unless an offset is given.</p>
 
     <div class="view-form box horizontal-form">
       <b-field label="Endpoint" label-position="on-border">
@@ -166,9 +181,16 @@ function submit() {
         <MomentFields v-if="form.prog" :form="moment" label="Progressed to" />
         <AspectOrbsEditor v-model="aspects.defs" />
       </template>
-      <b-field class="bulk-records" label="Records (JSON)">
+      <b-field class="bulk-source" label="Records from" label-position="on-border">
+        <b-select size="is-small" v-model="form.source">
+          <option value="json">JSON</option>
+          <option value="sheet">Spreadsheet or CSV</option>
+        </b-select>
+      </b-field>
+      <b-field v-if="form.source === 'json'" class="bulk-records" label="Records (JSON)">
         <b-input size="is-small" type="textarea" rows="7" v-model="form.body" spellcheck="false" />
       </b-field>
+      <SheetSource v-else ref="sheet" class="bulk-sheet" :kind="form.kind" />
       <RunButton :loading="loading" @click="submit" />
     </div>
 
@@ -179,6 +201,12 @@ function submit() {
         <p class="result-summary">
           POST · {{ (res as BulkResult).ps }} · {{ (res as BulkResult).sidereal ? `sidereal (${ayanamshaLabel(reference.ayanamshaName((res as BulkResult).sidereal!))})` : 'tropical' }} ·
           {{ (res as BulkResult).count }} {{ (res as BulkResult).charts ? 'charts' : 'matches' }}
+          <template v-if="(res as BulkResult).sheet">
+            · {{ (res as BulkResult).sheet!.file }}: {{ (res as BulkResult).sheet!.used }} of {{ (res as BulkResult).sheet!.rows }} rows used<template
+              v-if="(res as BulkResult).sheet!.blank"
+              >, {{ (res as BulkResult).sheet!.blank }} blank</template
+            >
+          </template>
           <template v-if="(res as BulkResult).progressed">
             · progressed to <UtcTime :value="(res as BulkResult).progressed!.date" /> (A {{ (res as BulkResult).progressed!.a }}, B
             {{ (res as BulkResult).progressed!.b }})
@@ -212,7 +240,7 @@ function submit() {
         <template v-if="(res as BulkResult).errors.length">
           <p class="result-summary mt-4">Records left out ({{ (res as BulkResult).errors.length }})</p>
           <b-table :data="(res as BulkResult).errors" striped narrowed>
-            <b-table-column field="ref" label="Record" v-slot="props">{{ props.row.ref ?? `#${props.row.index}` }}</b-table-column>
+            <b-table-column field="ref" label="Record" v-slot="props">{{ props.row.row ? `row ${props.row.row}` : (props.row.ref ?? `#${props.row.index}`) }}</b-table-column>
             <b-table-column field="error" label="Error" v-slot="props">{{ props.row.error }}</b-table-column>
           </b-table>
         </template>

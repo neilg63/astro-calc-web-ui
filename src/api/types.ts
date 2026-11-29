@@ -265,7 +265,78 @@ export interface BulkMatch {
 export interface BulkError {
   ref?: string | null
   index?: number
+  /** The sheet row, when the records came from a spreadsheet. */
+  row?: number
   error: string
+}
+
+/** Which column of a spreadsheet feeds each field of a record; every value is a column key. */
+export interface SheetFieldMap {
+  ref?: string
+  dt?: string
+  date?: string
+  time?: string
+  jd?: string
+  offset?: string
+  tzo?: string
+  lat?: string
+  lng?: string
+  latlng?: string
+  alt?: string
+  /** Tag name to column, or to a column whose cells are parted into a list. */
+  tags?: Record<string, string | { column: string; split?: string }>
+}
+
+/** How a spreadsheet is read and fitted to the records of a bulk request. */
+export interface SheetMapping {
+  sheet?: string | number
+  header_row?: number
+  date_order?: 'dmy' | 'mdy'
+  decimal_comma?: boolean
+  record?: SheetFieldMap
+  a?: SheetFieldMap
+  b?: SheetFieldMap
+  source_row?: number
+  /** The mapping the other way round, column to field: `{ partner_a_gender: 'a.tags.gender' }`. */
+  columns?: Record<string, string>
+}
+
+/** A row of a spreadsheet as the record a mapping makes of it. */
+export interface SheetRecord {
+  ref: string
+  lat: number
+  lng: number
+  jd: number
+  alt?: number
+  tzo?: number
+  tags?: Record<string, unknown>
+}
+
+/** `/bulk/sheet/preview`: a spreadsheet's columns and first rows, with a mapping for them. */
+export interface SheetPreview {
+  file: { name: string; extension: string; bytes: number }
+  sheets: string[]
+  header_row: number
+  first_row: number
+  /** Each column, with the field it feeds under the mapping: `a.ref`, `tags.gender[]`, or none. */
+  columns: { key: string; sample: unknown[]; target: string | null }[]
+  rows: { row: number; values: Record<string, unknown> }[]
+  target: { key: string; endpoint: string; roles: string[] }
+  mapping: SheetMapping
+  suggested: boolean
+  problems: string[]
+  items: { row: number; item: SheetRecord | { a: SheetRecord; b: SheetRecord } }[]
+  errors: { row: number; error: string }[]
+  blank: number
+}
+
+/** What a `…/sheet` bulk reply says of the spreadsheet it read. */
+export interface SheetSummary {
+  file: string
+  rows: number
+  used: number
+  blank: number
+  source_row?: number
 }
 
 /** A transposed point of `/transposed-positions`: `key` is `tp:` and the source body's key. */
