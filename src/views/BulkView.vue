@@ -181,11 +181,9 @@ function submit() {
         <MomentFields v-if="form.prog" :form="moment" label="Progressed to" />
         <AspectOrbsEditor v-model="aspects.defs" />
       </template>
-      <b-field class="bulk-source" label="Records from" label-position="on-border">
-        <b-select size="is-small" v-model="form.source">
-          <option value="json">JSON</option>
-          <option value="sheet">Spreadsheet or CSV</option>
-        </b-select>
+      <b-field class="bulk-source">
+        <b-radio-button v-model="form.source" native-value="json" size="is-small">JSON</b-radio-button>
+        <b-radio-button v-model="form.source" native-value="sheet" size="is-small">Spreadsheet or CSV</b-radio-button>
       </b-field>
       <b-field v-if="form.source === 'json'" class="bulk-records" label="Records (JSON)">
         <b-input size="is-small" type="textarea" rows="7" v-model="form.body" spellcheck="false" />

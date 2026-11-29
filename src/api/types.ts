@@ -278,6 +278,7 @@ export interface SheetFieldMap {
   time?: string
   jd?: string
   offset?: string
+  offset_min?: string
   tzo?: string
   lat?: string
   lng?: string
@@ -298,7 +299,7 @@ export interface SheetMapping {
   b?: SheetFieldMap
   source_row?: number
   /** The mapping the other way round, column to field: `{ partner_a_gender: 'a.tags.gender' }`. */
-  columns?: Record<string, string>
+  columns?: Record<string, string | { field: string; format?: string }>
 }
 
 /** A row of a spreadsheet as the record a mapping makes of it. */
@@ -325,9 +326,31 @@ export interface SheetPreview {
   mapping: SheetMapping
   suggested: boolean
   problems: string[]
+  /** How each record's mapped date and time columns are written, as far as the sheet shows. */
+  formats: Record<string, { date: SheetDateFormat | null; time: SheetTimeFormat | null }>
   items: { row: number; item: SheetRecord | { a: SheetRecord; b: SheetRecord } }[]
   errors: { row: number; error: string }[]
   blank: number
+}
+
+/** The shape of a column's dates: `d/m/Y`, with the order and separator found in the cells. */
+export interface SheetDateFormat {
+  column: string
+  pattern: string
+  order: 'dmy' | 'mdy' | 'ymd'
+  separator: string | null
+  /** False where every date could be read either way round, so the order is a guess. */
+  settled: boolean
+  example: string | null
+}
+
+/** The shape of a column's times: `H.M`, and whether they are all bare numbers such as 17.45. */
+export interface SheetTimeFormat {
+  column: string
+  pattern: string
+  example: string
+  /** True where a time could as well be hours as a decimal: only the user can say. */
+  numeric: boolean
 }
 
 /** What a `…/sheet` bulk reply says of the spreadsheet it read. */

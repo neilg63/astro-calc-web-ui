@@ -103,12 +103,15 @@
  *                   .tag-picker (the tag input inside .body-select and .house-system-select),
  *                   .tag-picker-tag (a tag drawn with a tooltip, where labels are short forms),
  *                   .ayanamsha-fields-row,
- *                   .ayanamsha-fields-sidereal, .ayanamsha-select, .bulk-records, .bulk-source (JSON or spreadsheet), .bulk-sheet (the spreadsheet source in the Bulk form),
+ *                   .ayanamsha-fields-sidereal, .ayanamsha-select, .bulk-records, .bulk-source (radio buttons: records from JSON or from a spreadsheet), .bulk-sheet (the spreadsheet source in the Bulk form),
  *                   .sheet-source (a spreadsheet as bulk records: .sheet-source-options holds .sheet-source-file, -sheet,
- *                   -header-row, -date-order, -decimal-comma and -source-row; .sheet-source-caption heads each part;
+ *                   -header-row and -source-row; .sheet-source-caption heads each part;
  *                   .sheet-source-preview is the scrolling table of first rows, each column headed by a .sheet-column
  *                   (.is-mapped once it feeds a field): .sheet-column-key, its name, .sheet-column-target, the menu of
- *                   fields, and .sheet-column-tag, the tag's name where it feeds one; .sheet-source-check, .sheet-source-note,
+ *                   fields, .sheet-column-format, the menu of ways a date or time column may be written (with what its first
+ *                   cell means read each way; .sheet-column-format-note where there is nothing to choose), and .sheet-column-tag,
+ *                   the tag's name where it feeds one; .sheet-source-utc says that times without an offset column are UTC;
+ *                   .sheet-record-offset is a record's offset in seconds, with +hh:mm in its tooltip; .sheet-source-check, .sheet-source-note,
  *                   .sheet-source-problems, .sheet-source-records and .sheet-source-errors show how the first rows read),
  *                   .range-end-fields, .aspect-orbs-editor, .aspect-orbs-row,
  *                   .aspect-orbs-list, .aspect-orbs-name, .aspect-orbs-orb,
@@ -1417,4 +1420,24 @@
 #app .sheet-column-tag {
   font-weight: 400;
   min-width: 9rem;
+}
+
+#app .sheet-column-format select {
+  font-weight: 400;
+  min-width: 9rem;
+}
+
+#app .sheet-column-format-note {
+  font-size: 0.7rem;
+  font-weight: 400;
+}
+
+#app .sheet-source-utc {
+  font-size: 0.8rem;
+  font-weight: 600;
+  margin: 0 0 0.5rem;
+}
+
+#app .sheet-record-offset {
+  cursor: help;
 }
