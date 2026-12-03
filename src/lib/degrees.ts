@@ -64,9 +64,23 @@ export function signPosition(value: number): SignPosition {
   }
 }
 
-export function formatSignDms(value: number): string {
+/** Two digits, zero-padded: every figure of a position within a sign is below 60. */
+const pad2 = (n: number) => String(n).padStart(2, '0')
+
+/**
+ * A position within a sign as its four parts, the figures zero-padded so that a column of
+ * them lines up: `06`, `♍`, `09`, `04`. Padding is for this format only: degrees round the
+ * whole circle, DMS or decimal, are never padded.
+ */
+export function signDmsParts(value: number): { deg: string; symbol: string; min: string; sec: string } {
   const p = signPosition(value)
-  return `${p.deg} ${p.signSymbol} ${p.min}' ${p.sec}"`
+  return { deg: pad2(p.deg), symbol: p.signSymbol, min: pad2(p.min), sec: pad2(p.sec) }
+}
+
+/** A position within a sign, zero-padded: `06 ♍ 09' 04"`. */
+export function formatSignDms(value: number): string {
+  const p = signDmsParts(value)
+  return `${p.deg} ${p.symbol} ${p.min}' ${p.sec}"`
 }
 
 /**
@@ -80,7 +94,7 @@ export function formatLongitudeTooltip(value: number, ayanamsha: string | null =
 
 /**
  * The hover text of a longitude that is itself shown as full-circle DMS: its position by
- * sign, decimal degrees and the zodiac, e.g. `9 ♑ 51' 23" | 279.8564° tropical`.
+ * sign, decimal degrees and the zodiac, e.g. `09 ♑ 51' 23" | 279.8564° tropical`.
  */
 export function formatSignTooltip(value: number, ayanamsha: string | null = null, decimals = 4): string {
   return `${formatSignDms(value)} | ${formatDecimalDegrees(value, decimals)} ${ayanamsha || 'tropical'}`

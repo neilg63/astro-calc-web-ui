@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, inject } from 'vue'
-import { formatDecimalDegrees, formatFullDms, formatLongitudeTooltip, formatSignDms, formatSignTooltip } from '../lib/degrees'
+import { formatDecimalDegrees, formatFullDms, formatLongitudeTooltip, formatSignTooltip, signDmsParts } from '../lib/degrees'
 import { APPLIED_AYANAMSHA } from '../lib/zodiac'
 import { TERRESTRIAL_VIEW } from '../lib/perspectives'
 
@@ -39,8 +39,11 @@ const props = withDefaults(
 const terrestrial = inject(TERRESTRIAL_VIEW, null)
 const shownMode = computed<DegreeDisplayMode>(() => (props.mode === 'sign' && terrestrial?.value === false ? 'dms' : props.mode))
 
+/** By sign, the value is drawn in parts of fixed width, so that a column of them lines up. */
+const signParts = computed(() => signDmsParts(props.value))
+
 const formats = computed(() => ({
-  sign: formatSignDms(props.value),
+  sign: '',
   dms: formatFullDms(props.value),
   decimal: formatDecimalDegrees(props.value, props.decimals),
 }))
@@ -56,6 +59,10 @@ const tooltipText = computed(() => {
 
 <template>
   <b-tooltip :label="tooltipText" position="is-top" dashed class="degree-value" :class="`degree-value-${shownMode}`">
-    {{ mainText }}
+    <span v-if="shownMode === 'sign'" class="sign-dms"
+      ><span class="sign-dms-deg">{{ signParts.deg }}</span><span class="sign-dms-symbol">{{ signParts.symbol }}</span
+      ><span class="sign-dms-min">{{ signParts.min }}'</span> <span class="sign-dms-sec">{{ signParts.sec }}"</span></span
+    >
+    <template v-else>{{ mainText }}</template>
   </b-tooltip>
 </template>

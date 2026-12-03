@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import FullscreenToggle from '../components/FullscreenToggle.vue'
+import { useFullscreen } from '../lib/fullscreen'
 import { useEndpoint } from '../api/useEndpoint'
 import { momentParams, useMomentForm } from '../lib/queryForms'
 import { bodySymbol, withBodySymbol } from '../lib/bodies'
 import { useReferenceStore } from '../stores/reference'
-import { signPosition } from '../lib/degrees'
+import { signDmsParts } from '../lib/degrees'
 import MomentFields from '../components/MomentFields.vue'
 import RunButton from '../components/RunButton.vue'
 import ResultPanel from '../components/ResultPanel.vue'
@@ -17,7 +19,9 @@ const PLANETS = ['me', 've', 'ea', 'ma', 'ju', 'sa', 'ur', 'ne', 'pl']
 const BODIES = [...PLANETS, 'mo', 'su']
 /** The span is chosen in whole years, with one position a day. */
 const MIN_YEARS = 1
-const MAX_YEARS = 10
+const MAX_YEARS = 20
+/** The years numbered under the slider. */
+const YEAR_LABELS = [1, 5, 10, 15, 20]
 
 const moment = useMomentForm()
 const form = reactive({ years: 2 })
@@ -69,6 +73,10 @@ const count = computed(() => series.value.get('ea')?.length ?? 0)
 /** The day shown on the chart: an index into the series. */
 const day = ref(0)
 const playing = ref(false)
+/** Steps a whole span takes at normal speed, one every 60 ms. */
+const PLAY_TICKS = 730
+/** How fast the span plays: 1 is the whole of it in about 40 seconds. */
+const speed = ref(1)
 let timer: ReturnType<typeof setInterval> | undefined
 
 function stop() {
@@ -79,9 +87,13 @@ function stop() {
 function togglePlay() {
   if (playing.value) return stop()
   playing.value = true
-  // A longer span moves more days at a time, so that any span plays through in about 20 seconds.
+  // A longer span moves more days at a time, so that at normal speed any span plays through
+  // in about 40 seconds. The place is kept as a fraction, so that slow speeds still advance.
+  let place = day.value
   timer = setInterval(() => {
-    day.value = (day.value + Math.ceil(count.value / 365)) % Math.max(count.value, 1)
+    const total = Math.max(count.value, 1)
+    place = (place + (total / PLAY_TICKS) * speed.value) % total
+    day.value = Math.floor(place)
   }, 60)
 }
 
@@ -98,18 +110,22 @@ const dayJd = computed(() => series.value.get('ea')?.[day.value]?.jd ?? null)
 // ---- the right and longitude increasing anticlockwise.
 
 /**
- * Which bodies the chart shows. The data fetched is the same for all three: only the chart
- * changes, rescaling to the planets shown. The Moon is drawn beside the Earth in the two
+ * Which bodies the chart shows. The data fetched is the same for all four: only the chart
+ * changes, rescaling to the planets shown. The Moon is drawn beside the Earth in the three
  * closer views; with every planet shown the Earth's orbit is too small for it.
+ *
+ * The two closest views are at true scale, reaching `trueAu` from the Sun: just past the
+ * Earth's aphelion and just past that of Mars. The others compress distances.
  */
-type Range = 'inner' | 'core' | 'all'
-const RANGES: { key: Range; label: string; last: string; moon: boolean; scale: string }[] = [
-  { key: 'inner', label: 'Inner', last: 'ma', moon: true, scale: 'true scale' },
-  { key: 'core', label: 'Core', last: 'sa', moon: true, scale: 'distances compressed' },
-  { key: 'all', label: 'All', last: 'pl', moon: false, scale: 'distances compressed' },
+type Range = 'inner' | 'rocky' | 'core' | 'outer'
+const RANGES: { key: Range; label: string; last: string; moon: boolean; trueAu: number | null }[] = [
+  { key: 'inner', label: 'Inner', last: 'ea', moon: true, trueAu: 1.1 },
+  { key: 'rocky', label: 'Rocky', last: 'ma', moon: true, trueAu: 1.75 },
+  { key: 'core', label: 'Core', last: 'sa', moon: true, trueAu: null },
+  { key: 'outer', label: 'Outer', last: 'pl', moon: false, trueAu: null },
 ]
 const range = ref<Range>('core')
-const chosenRange = computed(() => RANGES.find((r) => r.key === range.value) ?? RANGES[1])
+const chosenRange = computed(() => RANGES.find((r) => r.key === range.value) ?? RANGES[2]!)
 
 /** The planets of a range: from Mercury out to its last one. */
 function planetsOf(r: (typeof RANGES)[number]): string[] {
@@ -120,22 +136,21 @@ function planetsOf(r: (typeof RANGES)[number]): string[] {
 function rangeTooltip(r: (typeof RANGES)[number]): string {
   const names = planetsOf(r).map(bodyName)
   const list = r.moon ? `${names.join(', ')} and the Moon` : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
-  return `${list} (${r.scale})`
+  return `${list} (${r.trueAu ? 'true scale' : 'distances compressed'})`
 }
 
 const shownPlanets = computed(() => planetsOf(chosenRange.value))
 
 /** Radius of the plot area, in SVG units; the view box leaves a margin for the direction labels. */
 const R = 300
-/** How far the inner view reaches, in AU: just past the aphelion of Mars. */
-const INNER_AU = 1.75
 
 /** The greatest distance of any planet shown, over the span, in AU. */
 const reach = computed(() => Math.max(1, ...shownPlanets.value.flatMap((key) => (series.value.get(key) ?? []).map((item) => item.helio.dist))))
 
 /** A distance from the Sun in AU as a radius on the chart. */
 function radius(dist: number): number {
-  if (range.value === 'inner') return (R * dist) / INNER_AU
+  const trueAu = chosenRange.value.trueAu
+  if (trueAu) return (R * dist) / trueAu
   // Compressed: the square root keeps every orbit apart, at the cost of true spacing.
   return R * Math.sqrt(dist / reach.value)
 }
@@ -177,8 +192,8 @@ const sightLines = ref(true)
 
 /** A geocentric longitude as a short label: degrees and minutes within the sign, e.g. `12° ♌︎ 34'`. */
 function signLabel(lng: number): string {
-  const p = signPosition(lng)
-  return `${p.deg}° ${p.signSymbol} ${p.min}'`
+  const p = signDmsParts(lng)
+  return `${p.deg}° ${p.symbol} ${p.min}'`
 }
 
 /** A body's geocentric longitude on the day shown, as a label; empty with the sight lines off, or for the Earth. */
@@ -188,7 +203,7 @@ function geoLabel(key: string): string {
 }
 
 /**
- * A planet on the day shown, with its label: the symbol, the name and, with the sight lines
+ * A planet on the day shown, drawn as its symbol, with its label: the name and, with the sight lines
  * on, the longitude it is seen at from the Earth. The Sun is one of them then, for its label.
  */
 interface Orbit {
@@ -212,9 +227,10 @@ interface Box {
 
 const overlaps = (a: Box, b: Box) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
 
-/** Height of a label, and the room its symbol and each letter of its name take, in SVG units. */
-const LABEL_HEIGHT = 20
-const LABEL_SYMBOL_WIDTH = 24
+/** Height of a label and the room each letter of its name takes, in SVG units. */
+const LABEL_HEIGHT = 16
+/** Half the room a planet's symbol takes: labels start clear of it. */
+const SYMBOL_HALF = 10
 const LABEL_LETTER_WIDTH = 7
 /** The room a label's geocentric longitude takes. */
 const LABEL_GEO_WIDTH = 66
@@ -232,18 +248,18 @@ const orbits = computed<Orbit[]>(() => {
   // The Sun takes a label only for its longitude from the Earth.
   if (geoLabel('su')) found.unshift({ key: 'su', x: 0, y: 0 })
   const around = (x: number, y: number, half: number): Box => ({ left: x - half, right: x + half, top: y - half, bottom: y + half })
-  const taken: Box[] = [around(0, 0, 9), ...found.map((p) => around(p.x, p.y, 6)), ...DIRECTIONS.map((d) => around(d.x, d.y - 4, 24))]
+  const taken: Box[] = [around(0, 0, 12), ...found.map((p) => around(p.x, p.y, SYMBOL_HALF)), ...DIRECTIONS.map((d) => around(d.x, d.y - 4, 24))]
   const frame: Box = { left: -R - 58, right: R + 58, top: -R - 28, bottom: R + 28 }
 
   // The outermost planets are placed first: they have the most room, and their labels the least choice.
   const placed = new Map<string, Pick<Orbit, 'labelX' | 'labelY' | 'anchor'>>()
   for (const p of [...found].reverse()) {
     const geo = geoLabel(p.key)
-    const width = LABEL_SYMBOL_WIDTH + LABEL_LETTER_WIDTH * bodyName(p.key).length + (geo ? LABEL_GEO_WIDTH : 0)
-    const right = { labelX: p.x + 9, labelY: p.y, anchor: 'start' as const }
-    const left = { labelX: p.x - 9, labelY: p.y, anchor: 'end' as const }
-    const above = { labelX: p.x, labelY: p.y - 17, anchor: 'middle' as const }
-    const below = { labelX: p.x, labelY: p.y + 17, anchor: 'middle' as const }
+    const width = LABEL_LETTER_WIDTH * bodyName(p.key).length + (geo ? LABEL_GEO_WIDTH : 0)
+    const right = { labelX: p.x + SYMBOL_HALF + 3, labelY: p.y, anchor: 'start' as const }
+    const left = { labelX: p.x - SYMBOL_HALF - 3, labelY: p.y, anchor: 'end' as const }
+    const above = { labelX: p.x, labelY: p.y - SYMBOL_HALF - 9, anchor: 'middle' as const }
+    const below = { labelX: p.x, labelY: p.y + SYMBOL_HALF + 9, anchor: 'middle' as const }
     const sideways = p.x >= 0 ? [right, left] : [left, right]
     const upright = p.y <= 0 ? [above, below] : [below, above]
     const options = Math.abs(p.x) >= Math.abs(p.y) ? [sideways[0], upright[0], upright[1], sideways[1]] : [upright[0], sideways[0], sideways[1], upright[1]]
@@ -252,7 +268,7 @@ const orbits = computed<Orbit[]>(() => {
       return { left: start, right: start + width, top: o.labelY - LABEL_HEIGHT / 2, bottom: o.labelY + LABEL_HEIGHT / 2 }
     }
     const inFrame = (b: Box) => b.left >= frame.left && b.right <= frame.right && b.top >= frame.top && b.bottom <= frame.bottom
-    const own = around(p.x, p.y, 6)
+    const own = around(p.x, p.y, SYMBOL_HALF)
     const free = (o: (typeof options)[number]) => inFrame(boxOf(o)) && !taken.some((t) => !(t.left === own.left && t.top === own.top) && overlaps(t, boxOf(o)))
     const choice = options.find(free) ?? options.find((o) => inFrame(boxOf(o))) ?? options[0]
     taken.push(boxOf(choice))
@@ -263,8 +279,8 @@ const orbits = computed<Orbit[]>(() => {
 
 /**
  * The lines of sight from the Earth to the Sun and to each planet shown, on the day shown.
- * Each runs from the Earth's dot to the body's, so its direction on the chart is the true
- * geocentric longitude only at true scale (Inner); the label always gives the true figure.
+ * Each runs from the Earth's symbol to the body's, so its direction on the chart is the true
+ * geocentric longitude only at true scale (Inner and Rocky); the label always gives the true figure.
  */
 const sights = computed(() => {
   const earth = orbits.value.find((o) => o.key === 'ea')
@@ -280,7 +296,7 @@ const moonTitle = computed(() => {
 
 /**
  * The Moon, drawn beside the Earth in its true direction from it. Its real distance, 1/390 of
- * the Earth's from the Sun, would put it inside the Earth's dot, so the gap is not to scale.
+ * the Earth's from the Sun, would put it inside the Earth's symbol, so the gap is not to scale.
  */
 const moon = computed(() => {
   const earth = series.value.get('ea')?.[day.value]
@@ -294,7 +310,8 @@ const moon = computed(() => {
   const e = xy(earth)
   const m = xy(mo)
   const a = Math.atan2(m.y - e.y, m.x - e.x)
-  return { x: drawn.x + 9 * Math.cos(a), y: drawn.y - 9 * Math.sin(a) }
+  // Far enough out to clear the Earth's symbol.
+  return { x: drawn.x + 15 * Math.cos(a), y: drawn.y - 15 * Math.sin(a) }
 })
 
 /** The cardinal directions of the tropical zodiac, round the edge. */
@@ -325,18 +342,24 @@ function pickDay(row: DayItem) {
   stop()
   day.value = index
 }
+
+/** The Orbits tab's controls, diagram and note, which can take the whole screen. */
+const orbitView = ref<HTMLElement | null>(null)
+const fullscreen = useFullscreen(orbitView)
 </script>
 
 <template>
   <section class="view-page view-solar-system">
     <p class="view-subtitle subtitle">
-      The planets and the Moon as they orbit the Sun, and where each is seen from the Earth: heliocentric and geocentric positions on the tropical zodiac, one a day for up to ten years from the start date.
+      The planets and the Moon as they orbit the Sun, and where each is seen from the Earth: heliocentric and geocentric positions on the tropical zodiac, one a day for up to twenty years from the start date.
     </p>
 
     <div class="view-form box horizontal-form">
       <MomentFields :form="moment" label="Start" />
       <b-field class="span-years" :label="`Years: ${form.years}`">
-        <b-slider v-model="form.years" size="is-small" :min="MIN_YEARS" :max="MAX_YEARS" :step="1" ticks :tooltip="false" rounded aria-label="Number of years" />
+        <b-slider v-model="form.years" size="is-small" :min="MIN_YEARS" :max="MAX_YEARS" :step="1" :tooltip="false" rounded aria-label="Number of years">
+          <b-slider-tick v-for="year in YEAR_LABELS" :key="year" :value="year">{{ year }}</b-slider-tick>
+        </b-slider>
       </b-field>
       <RunButton :loading="loading" @click="submit" />
     </div>
@@ -347,6 +370,7 @@ function pickDay(row: DayItem) {
 
         <b-tabs v-model="activeTab" size="is-small" :animated="false" class="rise-sets-tabs solar-system-tabs">
           <b-tab-item label="Orbits" icon="orbit">
+            <div ref="orbitView" class="orbit-view fullscreen-view">
             <div class="orbit-controls">
               <b-field class="orbit-range" aria-label="Planets shown">
                 <b-tooltip v-for="r in RANGES" :key="r.key" class="orbit-range-option" :label="rangeTooltip(r)" position="is-bottom" multilined>
@@ -354,9 +378,19 @@ function pickDay(row: DayItem) {
                 </b-tooltip>
               </b-field>
               <b-button class="orbit-play" size="is-small" :icon-left="playing ? 'pause' : 'play'" :aria-label="playing ? 'Pause' : 'Play the span'" @click="togglePlay" />
+              <b-field class="orbit-speed" label="Speed" label-position="on-border">
+                <b-select v-model="speed" size="is-small" aria-label="Playback speed">
+                  <option :value="0.25">¼×</option>
+                  <option :value="0.5">½×</option>
+                  <option :value="1">1×</option>
+                  <option :value="2">2×</option>
+                  <option :value="4">4×</option>
+                </b-select>
+              </b-field>
               <b-slider v-model="day" class="orbit-day-slider" size="is-small" :min="0" :max="Math.max(count - 1, 0)" :tooltip="false" rounded aria-label="Day shown" @dragstart="stop" />
               <span class="orbit-day"><UtcTime v-if="dayJd !== null" :value="dayJd" /></span>
               <b-checkbox v-model="sightLines" class="orbit-sight-toggle" size="is-small">Sight lines</b-checkbox>
+              <FullscreenToggle :active="fullscreen.active.value" @toggle="fullscreen.toggle" />
             </div>
 
             <svg class="orbit-chart" :class="`shows-${range}`" :viewBox="`${-R - 60} ${-R - 30} ${2 * R + 120} ${2 * R + 60}`" role="img" aria-label="The planets around the Sun on the day shown, seen from north of the ecliptic">
@@ -369,22 +403,23 @@ function pickDay(row: DayItem) {
                 <polyline class="orbit-track" :points="t.points" />
               </g>
               <line v-for="s in sights" :key="s.key" class="orbit-sight" :class="`orbit-body-${s.key}`" :x1="s.x1" :y1="s.y1" :x2="s.x2" :y2="s.y2" />
-              <circle class="orbit-sun" cx="0" cy="0" r="6"><title>Sun</title></circle>
+              <text class="orbit-symbol orbit-sun" x="0" y="0"><title>Sun</title>{{ bodySymbol('su') }}</text>
               <g v-for="o in orbits" :key="o.key" class="orbit-body" :class="`orbit-body-${o.key}`">
-                <circle v-if="o.key !== 'su'" class="orbit-dot" :cx="o.x" :cy="o.y" r="4.5"><title>{{ o.name }}</title></circle>
+                <text v-if="o.key !== 'su'" class="orbit-symbol" :x="o.x" :y="o.y"><title>{{ o.name }}</title>{{ bodySymbol(o.key) }}</text>
                 <text class="orbit-label" :x="o.labelX" :y="o.labelY" :text-anchor="o.anchor" dominant-baseline="central">
-                  <tspan class="orbit-label-symbol">{{ bodySymbol(o.key) }}</tspan><tspan class="orbit-label-name" dx="4">{{ o.name }}</tspan><tspan v-if="o.geo" class="orbit-label-geo" dx="5">{{ o.geo }}</tspan>
+                  <tspan class="orbit-label-name">{{ o.name }}</tspan><tspan v-if="o.geo" class="orbit-label-geo" dx="5">{{ o.geo }}</tspan>
                 </text>
               </g>
-              <circle v-if="moon" class="orbit-dot orbit-moon" :cx="moon.x" :cy="moon.y" r="2"><title>{{ moonTitle }}</title></circle>
+              <text v-if="moon" class="orbit-symbol orbit-moon" :x="moon.x" :y="moon.y"><title>{{ moonTitle }}</title>{{ bodySymbol('mo') }}</text>
             </svg>
             <p class="orbit-note">
-              Seen from north of the ecliptic. The solid arcs are the travel over the span, the dashed circles each planet's mean distance. Inner is at true scale; in Core and All, distances are compressed so that every orbit fits.
+              Seen from north of the ecliptic. The solid arcs are the travel over the span, the dashed circles each planet's mean distance. Inner and Rocky are at true scale; in Core and Outer, distances are compressed so that every orbit fits.
               <template v-if="chosenRange.moon">The Moon is drawn beside the Earth in its true direction, but not at its true distance.</template>
               <template v-if="sightLines">
-                The thin lines are the lines of sight from the Earth, each labelled with the geocentric longitude<template v-if="range !== 'inner'">; with distances compressed, a line's angle on the chart is not that longitude</template>.
+                The thin lines are the lines of sight from the Earth, each labelled with the geocentric longitude<template v-if="!chosenRange.trueAu">; with distances compressed, a line's angle on the chart is not that longitude</template>.
               </template>
             </p>
+            </div>
           </b-tab-item>
           <b-tab-item v-for="body in helioBodies" :key="body.key" :label="withBodySymbol(body.key, bodyName(body.key))">
             <b-table class="jd-table solar-system-table" :data="body.items" :row-class="rowClass" striped narrowed hoverable paginated per-page="100" @click="pickDay">

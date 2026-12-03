@@ -56,14 +56,14 @@
  *                   .tithi-name, .tithi-paksha (cells of that table), .tithi-now (the line above it: the tithi in force),
  *                   .karanas-toggle (the checkbox that lists karanas instead);
  *                   .span-years (the Solar System form's years slider),
- *                   .orbit-chart (the Solar System diagram, an SVG; .shows-inner, .shows-core or .shows-all),
+ *                   .orbit-chart (the Solar System diagram, an SVG; .shows-inner, .shows-rocky, .shows-core or .shows-outer),
  *                   .orbit-body and .orbit-body-<body key> (a planet's group, which sets its colour), .orbit-guide
- *                   (its dashed mean-distance circle), .orbit-track (the span's travel), .orbit-dot, .orbit-label
- *                   (.orbit-label-symbol, the large symbol, .orbit-label-name and .orbit-label-geo, the longitude seen from the Earth),
+ *                   (its dashed mean-distance circle), .orbit-track (the span's travel), .orbit-symbol (the body itself, drawn
+ *                   as its symbol in its colour), .orbit-label (.orbit-label-name and .orbit-label-geo, the longitude seen from the Earth),
  *                   .orbit-sight (a line of sight from the Earth, in the colour of the body it reaches; .orbit-body-su is the Sun's),
  *                   .orbit-sight-toggle (the checkbox that draws them),
  *                   .orbit-moon, .orbit-sun, .orbit-axis, .orbit-direction (the 0°/90°/180°/270° labels),
- *                   .orbit-controls (.orbit-range, the Inner / Core / All buttons, each an .orbit-range-option with a tooltip, .orbit-play, .orbit-day-slider, .orbit-day), .orbit-note,
+ *                   .orbit-controls (.orbit-range, the Inner / Core / All buttons, each an .orbit-range-option with a tooltip, .orbit-play, .orbit-speed, .orbit-day-slider, .orbit-day), .orbit-note,
  *                   .solar-system-tabs (the Orbits tab, then one per body), .solar-system-table (a body's table;
  *                   tr.is-current is the day on the diagram), .helio-geo-value (a cell of it: the heliocentric
  *                   value, with the geocentric one in its tooltip, which takes the page's background;
@@ -86,6 +86,16 @@
  *                   the last two are when the body entered the nakshatra and how long it stays, as days and hh:mm:ss;
  *                   .is-unknown where there is no time),
  *                   .nakshatra-moon (the line above it: the Moon's nakshatra, pada and lord);
+ *                   .fullscreen-view (a block that can take the whole screen: the wheel and the Solar System's .orbit-view;
+ *                   styled by :fullscreen while it does, or .is-maximised where it can only fill the window;
+ *                   html.has-maximised-view stops the page behind from scrolling), .fullscreen-toggle (the button that switches it);
+ *                   .timeline-wheel (Planet Timeline's Wheel tab: the zodiac with the bodies moving round it),
+ *                   .timeline-wheel-controls (play button, .timeline-wheel-speed, .timeline-wheel-slider and
+ *                   .timeline-wheel-moment, the time shown), .timeline-wheel-chart (the drawing: .timeline-wheel-ring
+ *                   circles and ticks, .is-strong for the main ones; .timeline-wheel-sign; each body is
+ *                   g.timeline-wheel-body.body-<key>, .is-retrograde when moving backwards, holding
+ *                   .timeline-wheel-mark, -glyph, -degree and -dot; .timeline-wheel-aspect.is-soft or .is-hard),
+ *                   .timeline-wheel-legend (.timeline-wheel-key.is-soft / .is-hard);
  *                   .sphutas-day (Sphutas: the line giving the weekday, day or night and the yoga), .sphutas-parts (the lords
  *                   of the eight parts of the day or night; .is-lordless for the part with none), .sphutas-tables (the three
  *                   tables side by side where there is room), .sphutas-table (each of them; rows are tr.sphuta-<key>);
@@ -128,7 +138,9 @@
  *   Degree display  .degree-value (+ .degree-value-sign/-dms/-decimal for
  *                   the active mode) — the DegreeValue.vue component used
  *                   for ecliptic-longitude-like table cells; hover/focus
- *                   for the other two formats.
+ *                   for the other two formats. By sign it holds .sign-dms: zero-padded figures of
+ *                   equal width (.sign-dms-deg, -min, -sec) around .sign-dms-symbol, a box of fixed width,
+ *                   so that a column of them lines up.
  */
 
 /*
@@ -474,6 +486,18 @@
   cursor: help;
 }
 
+/* A position by sign: every figure the same width, and the symbol in a box of fixed width. */
+.sign-dms {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum';
+}
+
+.sign-dms-symbol {
+  display: inline-block;
+  width: 1.7em;
+  text-align: center;
+}
+
 /* ---- Aspect orb editor ---- */
 
 .aspect-orbs-list {
@@ -718,12 +742,17 @@
 
 /* The years slider of the form: wide enough for ten ticks. */
 #app .horizontal-form > .span-years {
-  flex: 0 1 16rem;
+  flex: 0 1 22rem;
   margin-right: 1.5em;
 }
 
 #app .span-years .b-slider {
-  margin: 0.4em 0 0.9em;
+  /* Room below for the numbered years. */
+  margin: 0.4em 0 1.4em;
+}
+
+#app .orbit-controls .orbit-speed {
+  margin-bottom: 0;
 }
 
 #app .orbit-chart {
@@ -747,7 +776,7 @@
 #app .orbit-body-pl { --orbit-colour: #a06bc4; }
 #app .orbit-body-su { --orbit-colour: #c98a0c; }
 
-/* A line of sight from the Earth to a body, under the dots. */
+/* A line of sight from the Earth to a body, under the symbols. */
 #app .orbit-sight {
   stroke: var(--orbit-colour);
   stroke-width: 1;
@@ -781,28 +810,31 @@
   stroke-linejoin: round;
 }
 
-#app .orbit-dot {
+/* A body on its orbit: its symbol, centred on its position, with a halo of the background. */
+#app .orbit-symbol {
   fill: var(--orbit-colour);
-  stroke: var(--acw-bg);
-  stroke-width: 1.5;
-}
-
-#app .orbit-moon {
-  fill: var(--acw-text-muted);
-  stroke-width: 0.75;
-}
-
-/* A planet's label: a large symbol in the planet's colour, then its name. */
-#app .orbit-label {
-  fill: var(--orbit-colour);
+  font-size: 20px;
+  text-anchor: middle;
+  dominant-baseline: central;
   paint-order: stroke;
   stroke: var(--acw-bg);
   stroke-width: 3px;
   stroke-linejoin: round;
 }
 
-#app .orbit-label-symbol {
-  font-size: 21px;
+#app .orbit-moon {
+  fill: var(--acw-text-muted);
+  font-size: 11px;
+  stroke-width: 2px;
+}
+
+/* A planet's label beside its symbol: its name. */
+#app .orbit-label {
+  fill: var(--orbit-colour);
+  paint-order: stroke;
+  stroke: var(--acw-bg);
+  stroke-width: 3px;
+  stroke-linejoin: round;
 }
 
 #app .orbit-label-name {
@@ -812,6 +844,7 @@
 
 #app .orbit-sun {
   fill: #f2b01e;
+  font-size: 24px;
 }
 
 #app .orbit-axis {
@@ -1513,4 +1546,172 @@
 
 #app .sphutas-parts .is-lordless {
   opacity: 0.5;
+}
+
+/* ---- Planet Timeline wheel: the zodiac with the bodies moving round it ---- */
+#app .timeline-wheel {
+  --wheel-soft: #3b8fe0;
+  --wheel-hard: #e5484d;
+  max-width: 44rem;
+  margin: 0 auto;
+}
+
+#app .timeline-wheel-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 0.5rem;
+}
+
+#app .timeline-wheel-controls .field {
+  margin-bottom: 0;
+}
+
+#app .timeline-wheel-slider {
+  flex: 1 1 10rem;
+  min-width: 8rem;
+  accent-color: var(--bulma-primary);
+}
+
+#app .timeline-wheel-moment {
+  font-variant-numeric: tabular-nums;
+  min-width: 11rem;
+}
+
+#app .timeline-wheel-chart {
+  display: block;
+  width: 100%;
+  height: auto;
+  color: var(--bulma-text);
+}
+
+#app .timeline-wheel-ring {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 0.8;
+  stroke-opacity: 0.12;
+}
+
+#app .timeline-wheel-ring.is-strong {
+  stroke-opacity: 0.25;
+}
+
+#app .timeline-wheel-chart text {
+  fill: currentColor;
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+
+#app .timeline-wheel-sign {
+  font-size: 18px;
+}
+
+#app .timeline-wheel-glyph {
+  font-size: 19px;
+}
+
+#app .timeline-wheel-degree {
+  font-size: 12px;
+  fill-opacity: 0.7;
+}
+
+#app .timeline-wheel-mark {
+  stroke: currentColor;
+  stroke-width: 1.2;
+}
+
+#app .timeline-wheel-dot {
+  fill: currentColor;
+  fill-opacity: 0.6;
+}
+
+#app .timeline-wheel-body.is-retrograde .timeline-wheel-glyph,
+#app .timeline-wheel-body.is-retrograde .timeline-wheel-degree {
+  font-style: italic;
+}
+
+#app .timeline-wheel-aspect {
+  stroke-width: 1;
+}
+
+#app .timeline-wheel-aspect.is-soft {
+  stroke: var(--wheel-soft);
+}
+
+#app .timeline-wheel-aspect.is-hard {
+  stroke: var(--wheel-hard);
+  stroke-dasharray: 4 3;
+}
+
+#app .timeline-wheel-legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2rem;
+  font-size: 0.85rem;
+  opacity: 0.8;
+}
+
+#app .timeline-wheel-key::before {
+  content: '';
+  display: inline-block;
+  width: 2rem;
+  margin-right: 0.5rem;
+  vertical-align: middle;
+  border-top: 2px solid var(--wheel-soft);
+}
+
+#app .timeline-wheel-key.is-hard::before {
+  border-top: 2px dashed var(--wheel-hard);
+}
+
+/* ---- Full screen: a view over the whole screen, its drawing filling what the controls leave ---- */
+#app .fullscreen-toggle {
+  margin-left: auto;
+}
+
+#app .fullscreen-view:fullscreen,
+#app .fullscreen-view.is-maximised {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: 100vw;
+  height: 100vh;
+  max-width: none;
+  margin: 0;
+  padding: 1rem 1.25rem;
+  overflow: auto;
+  background: var(--bulma-body-background-color);
+  color: var(--bulma-body-color);
+}
+
+#app .fullscreen-view:fullscreen > svg,
+#app .fullscreen-view.is-maximised > svg {
+  flex: 1 1 0;
+  /* On a small window the drawing keeps most of the height and the rest scrolls. */
+  min-height: 60vh;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+}
+
+#app .fullscreen-view:fullscreen > p,
+#app .fullscreen-view.is-maximised > p {
+  flex: none;
+  margin-bottom: 0;
+}
+
+/* Where the browser has no full screen, the view fills the window instead. */
+#app .fullscreen-view.is-maximised {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  width: auto;
+  height: auto;
+}
+
+html.has-maximised-view {
+  overflow: hidden;
 }

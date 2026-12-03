@@ -6,6 +6,7 @@ import { momentParams, useMomentForm } from '../lib/queryForms'
 import MomentFields from '../components/MomentFields.vue'
 import LocationFields from '../components/LocationFields.vue'
 import ResultPanel from '../components/ResultPanel.vue'
+import { round } from '../lib/format'
 import DegreeValue from '../components/DegreeValue.vue'
 import PointsTable from '../components/PointsTable.vue'
 import UtcTime from '../components/UtcTime.vue'
@@ -74,6 +75,7 @@ function submit() {
         <b-table :data="(res as AscendantTimelineResult).ascendants" striped narrowed paginated per-page="100" class="jd-table" :row-class="(row: AscendantSample) => (isMoment(row) ? 'is-selected' : '')">
           <b-table-column field="jd" label="Date-time" v-slot="props"><UtcTime :value="props.row.jd" /></b-table-column>
           <b-table-column field="lng" label="Ascendant" v-slot="props"><DegreeValue :value="props.row.lng" /></b-table-column>
+          <b-table-column field="lng" label="Degrees °" numeric v-slot="props">{{ round(props.row.lng, 6) }}</b-table-column>
         </b-table>
         <div class="points-columns">
           <PointsTable :points="(res as AscendantTimelineResult).points" title="Points at the moment" />
