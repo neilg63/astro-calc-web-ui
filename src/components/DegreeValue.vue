@@ -2,6 +2,7 @@
 import { computed, inject } from 'vue'
 import { formatDecimalDegrees, formatFullDms, formatLongitudeTooltip, formatSignDms, formatSignTooltip } from '../lib/degrees'
 import { APPLIED_AYANAMSHA } from '../lib/zodiac'
+import { TERRESTRIAL_VIEW } from '../lib/perspectives'
 
 export type DegreeDisplayMode = 'sign' | 'dms' | 'decimal'
 
@@ -9,7 +10,11 @@ const props = withDefaults(
   defineProps<{
     /** Ecliptic longitude (or other 0–360 angle) in decimal degrees. */
     value: number
-    /** Which format is shown; the hover tooltip gives the sign name, full DMS and decimal degrees. */
+    /**
+     * Which format is shown; the hover tooltip gives the sign name, full DMS and decimal degrees.
+     * `sign` applies only to longitudes seen from the Earth: in a result panel whose response is
+     * from another centre (the Sun, a planet, the barycentre) it is shown as `dms` instead.
+     */
     mode?: DegreeDisplayMode
     /** Decimal places for the decimal format. */
     decimals?: number
@@ -30,23 +35,27 @@ const props = withDefaults(
   { mode: 'sign', decimals: 4, ayanamsha: undefined, tooltip: 'full' },
 )
 
+// Zodiac signs belong to the sky as seen from the Earth.
+const terrestrial = inject(TERRESTRIAL_VIEW, null)
+const shownMode = computed<DegreeDisplayMode>(() => (props.mode === 'sign' && terrestrial?.value === false ? 'dms' : props.mode))
+
 const formats = computed(() => ({
   sign: formatSignDms(props.value),
   dms: formatFullDms(props.value),
   decimal: formatDecimalDegrees(props.value, props.decimals),
 }))
 
-const mainText = computed(() => formats.value[props.mode])
+const mainText = computed(() => formats.value[shownMode.value])
 const panelAyanamsha = inject(APPLIED_AYANAMSHA, null)
 const tooltipText = computed(() => {
   const zodiac = props.ayanamsha !== undefined ? props.ayanamsha : (panelAyanamsha?.value ?? null)
-  const text = (props.tooltip === 'sign' ? formatSignTooltip : formatLongitudeTooltip)(props.value, zodiac, props.decimals)
+  const text = (props.tooltip === 'sign' || shownMode.value !== props.mode ? formatSignTooltip : formatLongitudeTooltip)(props.value, zodiac, props.decimals)
   return props.prefix ? `${props.prefix} · ${text}` : text
 })
 </script>
 
 <template>
-  <b-tooltip :label="tooltipText" position="is-top" dashed class="degree-value" :class="`degree-value-${mode}`">
+  <b-tooltip :label="tooltipText" position="is-top" dashed class="degree-value" :class="`degree-value-${shownMode}`">
     {{ mainText }}
   </b-tooltip>
 </template>

@@ -3,6 +3,7 @@ import { computed, provide } from 'vue'
 import { shownTimes, useTimeBasis } from '../lib/timeBasis'
 import { APPLIED_AYANAMSHA, appliedAyanamsha } from '../lib/zodiac'
 import { useReferenceStore } from '../stores/reference'
+import { TERRESTRIAL_VIEW, isTerrestrial } from '../lib/perspectives'
 
 const { choice, offset, offsetLabel, mode, note } = useTimeBasis()
 
@@ -13,6 +14,12 @@ const reference = useReferenceStore()
 provide(
   APPLIED_AYANAMSHA,
   computed(() => appliedAyanamsha(props.data, (key) => reference.ayanamshaName(key))),
+)
+
+// Longitudes are shown by zodiac sign only when the response is seen from the Earth.
+provide(
+  TERRESTRIAL_VIEW,
+  computed(() => isTerrestrial((props.data as { ps?: unknown } | null)?.ps)),
 )
 </script>
 

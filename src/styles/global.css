@@ -99,7 +99,7 @@
  *                   .place-search (place-name search; -name and -zone in its suggestions),
  *                   .local-time-field (the UTC date-time as clock time at the chosen place),
  *                   .utc-offset-field (its offset from UTC as ±hh:mm; .is-manual when typed by hand),
- *                   .span-amount, .span-per-unit (narrow number boxes on Graha Timeline),
+ *                   .span-amount, .span-per-unit (narrow number boxes on Planet Timeline),
  *                   .listing-fields, .listing-mode, .listing-before (the range of the Stations listing;
  *                   .is-manual when the days before were typed by hand),
  *                   .body-select, .historic-fields, .ayanamsha-fields, .house-system-select,

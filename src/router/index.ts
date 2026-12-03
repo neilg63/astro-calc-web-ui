@@ -11,7 +11,7 @@ const routes = [
   { path: '/longitude-progress', redirect: '/longitude-timeline' },
   { path: '/longitude-timeline', name: 'longitude-timeline', component: () => import('../views/LongitudeTimelineView.vue'), meta: { label: 'Longitude Timeline' } },
   { path: '/progress', redirect: '/timeline' },
-  { path: '/timeline', name: 'timeline', component: () => import('../views/TimelineView.vue'), meta: { label: 'Graha Timeline' } },
+  { path: '/timeline', name: 'timeline', component: () => import('../views/TimelineView.vue'), meta: { label: 'Planet Timeline' } },
   { path: '/solar-system', name: 'solar-system', component: () => import('../views/SolarSystemView.vue'), meta: { label: 'Solar System' } },
   { path: '/ascendant', name: 'ascendant', component: () => import('../views/AscendantView.vue'), meta: { label: 'Ascendant' } },
   { path: '/ascendant-progress', redirect: '/ascendant-timeline' },

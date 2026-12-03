@@ -10,7 +10,7 @@ export const ENDPOINT_LINKS: NavLink[] = [
   { to: '/longitude-timeline', label: 'Longitude Timeline', icon: 'table-column', blurb: 'Longitudes over time, side by side' },
   { to: '/positions', label: 'Positions', icon: 'map-marker-multiple', blurb: 'Several bodies at once' },
   { to: '/extended-positions', label: 'Extended Positions', icon: 'table-large', blurb: 'Ecliptic, equatorial, horizontal' },
-  { to: '/timeline', label: 'Graha Timeline', icon: 'chart-timeline-variant', blurb: 'Planetary movements over time.' },
+  { to: '/timeline', label: 'Planet Timeline', icon: 'chart-timeline-variant', blurb: 'Planetary movements over time.' },
   { to: '/solar-system', label: 'Solar System', icon: 'orbit', blurb: 'A year of orbits around the Sun' },
   { to: '/ascendant', label: 'Ascendant', icon: 'arrow-up-bold-circle-outline', blurb: 'The rising degree and other angles.' },
   { to: '/ascendant-timeline', label: 'Ascendant Timeline', icon: 'chart-bell-curve-cumulative', blurb: 'The rising degree over days' },

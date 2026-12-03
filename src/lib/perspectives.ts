@@ -1,3 +1,5 @@
+import type { ComputedRef, InjectionKey } from 'vue'
+
 /** The observer's position: the API's `ps` parameter. */
 export type PerspectiveKey = 'geo' | 'topo' | 'local' | 'helio' | 'seleno' | 'hermeo' | 'cythero' | 'areo' | 'jovi' | 'crono' | 'bary'
 
@@ -101,3 +103,17 @@ export function perspectiveNote(droppedNames: string[], earthAdded: boolean): st
   if (earthAdded) parts.push('Earth is added')
   return parts.length ? `${parts.join(' and ')}.` : ''
 }
+
+/**
+ * Whether a response's `ps` (`geocentric`, `heliocentric`, `geo` …) has its observer on the
+ * Earth. A response with no `ps` (the ascendant, houses) is from the Earth too.
+ */
+export function isTerrestrial(ps: unknown): boolean {
+  return typeof ps !== 'string' || !/^(helio|seleno|hermeo|cythero|areo|jovi|crono|bary)/.test(ps)
+}
+
+/**
+ * Whether the longitudes of a response are seen from the Earth. A result panel provides it to
+ * the degree values it holds: only those are shown by zodiac sign.
+ */
+export const TERRESTRIAL_VIEW: InjectionKey<ComputedRef<boolean>> = Symbol('terrestrialView')
