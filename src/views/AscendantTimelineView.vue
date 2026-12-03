@@ -21,7 +21,7 @@ interface AscendantSample {
   lng: number
 }
 
-interface AscendantProgressResult {
+interface AscendantTimelineResult {
   date: Moment
   geo: GeoJson
   days: number
@@ -31,7 +31,7 @@ interface AscendantProgressResult {
   ascendants: AscendantSample[]
 }
 
-const { data, error, loading, run, lastUrl } = useEndpoint<AscendantProgressResult>('/ascendant-progress')
+const { data, error, loading, run, lastUrl } = useEndpoint<AscendantTimelineResult>('/ascendant-timeline')
 
 /** Whether a sample is the moment itself, to within a second. */
 function isMoment(row: AscendantSample): boolean {
@@ -44,7 +44,7 @@ function submit() {
 </script>
 
 <template>
-  <section class="view-page view-ascendant-progress">
+  <section class="view-page view-ascendant-timeline">
     <p class="view-subtitle subtitle">The ascendant at even steps around a moment, with the chart points of the moment itself.</p>
 
     <div class="view-form box horizontal-form">
@@ -67,16 +67,16 @@ function submit() {
     <ResultPanel :data="data" :error="error" :loading="loading" :last-url="lastUrl">
       <template #default="{ data: res }">
         <p class="result-summary">
-          {{ (res as AscendantProgressResult).ascendants.length }} samples · {{ (res as AscendantProgressResult).pd }} per day ·
-          {{ (res as AscendantProgressResult).pdays }} days before to {{ (res as AscendantProgressResult).days }} days after
-          <UtcTime :value="(res as AscendantProgressResult).date" />
+          {{ (res as AscendantTimelineResult).ascendants.length }} samples · {{ (res as AscendantTimelineResult).pd }} per day ·
+          {{ (res as AscendantTimelineResult).pdays }} days before to {{ (res as AscendantTimelineResult).days }} days after
+          <UtcTime :value="(res as AscendantTimelineResult).date" />
         </p>
-        <b-table :data="(res as AscendantProgressResult).ascendants" striped narrowed paginated per-page="100" class="jd-table" :row-class="(row: AscendantSample) => (isMoment(row) ? 'is-selected' : '')">
+        <b-table :data="(res as AscendantTimelineResult).ascendants" striped narrowed paginated per-page="100" class="jd-table" :row-class="(row: AscendantSample) => (isMoment(row) ? 'is-selected' : '')">
           <b-table-column field="jd" label="Date-time" v-slot="props"><UtcTime :value="props.row.jd" /></b-table-column>
           <b-table-column field="lng" label="Ascendant" v-slot="props"><DegreeValue :value="props.row.lng" /></b-table-column>
         </b-table>
         <div class="points-columns">
-          <PointsTable :points="(res as AscendantProgressResult).points" title="Points at the moment" />
+          <PointsTable :points="(res as AscendantTimelineResult).points" title="Points at the moment" />
         </div>
       </template>
     </ResultPanel>

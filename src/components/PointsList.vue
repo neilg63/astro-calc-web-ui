@@ -22,6 +22,7 @@ const POINTS: [keyof Angles, string, string][] = [
   ['mc', 'MC', 'Midheaven'],
   ['ic', 'IC', 'Imum Coeli'],
   ['armc', 'ARMC', 'Right Ascension of Midheaven'],
+  ['nonagesimal', 'Nonages.', 'Nonagesimal: the highest point of the ecliptic, the equal-house midheaven'],
   ['vertex', 'Vertex', 'Vertex'],
   ['equasc', 'Equ. asc.', 'Equatorial ascendant'],
   ['coasc1', 'Co-asc. 1', 'Co-ascendant 1'],
@@ -43,7 +44,7 @@ const items = computed<PointItem[]>(() => {
     key,
     label,
     name,
-    value: props.points[key],
+    value: props.points[key] as number,
     ayanamsha: null,
   }))
   const aya = props.ayanamsha

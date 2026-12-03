@@ -52,7 +52,7 @@ interface HelioResult {
   bodies: { key: string; items: DayItem[] }[]
 }
 
-const { data, error, loading, run, lastUrl } = useEndpoint<HelioResult>('/progress')
+const { data, error, loading, run, lastUrl } = useEndpoint<HelioResult>('/timeline')
 
 // Always from the Sun and from the Earth together (`hg`), on the ecliptic and tropical: no
 // place or ayanamsha is sent, and the ayanamsha preference of the other pages is left as it is.

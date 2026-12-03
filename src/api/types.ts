@@ -74,6 +74,8 @@ export interface Angles {
   mc: number
   ic: number
   armc: number
+  /** The highest point of the ecliptic, 90° before the ascendant. Absent from older servers. */
+  nonagesimal?: number
   vertex: number
   equasc: number
   coasc1: number

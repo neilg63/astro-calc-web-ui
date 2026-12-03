@@ -30,7 +30,7 @@ const DEFAULT_AYANAMSHA = 'tc'
 // the two bodies that go through the nakshatras in order; the count is once round.
 const form = reactive({ bodies: ['mo', 'su'], aya: prefs.ayanamshas[0] ?? DEFAULT_AYANAMSHA, num: 27 })
 
-interface NakshatraProgressResult {
+interface NakshatraTimelineResult {
   date: Moment
   start_date: Moment
   end_date: Moment | null
@@ -44,7 +44,7 @@ interface NakshatraProgressResult {
 /** A table row: a nakshatra entered, with the moment the body moves on. */
 type Row = NakshatraStep & { end_jd: number | null; current: boolean }
 
-const { data, error, loading, run, lastUrl } = useEndpoint<NakshatraProgressResult>('/nakshatras')
+const { data, error, loading, run, lastUrl } = useEndpoint<NakshatraTimelineResult>('/nakshatras')
 
 /** The count of the listing shown; null when it runs to an end date. */
 const listed = ref<{ num: number | null } | null>(null)
@@ -85,7 +85,7 @@ function submit() {
 </script>
 
 <template>
-  <section class="view-page view-nakshatra-progress">
+  <section class="view-page view-nakshatra-timeline">
     <p class="view-subtitle subtitle">
       Each body's passage through the 27 nakshatras: the moment it enters each one and how long it stays. A planet that turns retrograde steps back into the one before.
     </p>
@@ -110,11 +110,11 @@ function submit() {
     <ResultPanel :data="data" :error="error" :loading="loading" :last-url="lastUrl">
       <template #default="{ data: res }">
         <p class="result-summary">
-          geocentric · sidereal ({{ ayanamshaLabel((res as NakshatraProgressResult).ayanamsha.name) }}, {{ round((res as NakshatraProgressResult).ayanamsha.value, 4) }}°)
+          geocentric · sidereal ({{ ayanamshaLabel((res as NakshatraTimelineResult).ayanamsha.name) }}, {{ round((res as NakshatraTimelineResult).ayanamsha.value, 4) }}°)
         </p>
-        <b-tabs v-model="activeTab" size="is-small" :animated="false" class="rise-sets-tabs nakshatra-progress-tabs">
+        <b-tabs v-model="activeTab" size="is-small" :animated="false" class="rise-sets-tabs nakshatra-timeline-tabs">
           <b-tab-item v-for="tab in tabs" :key="tab.key" :label="withBodySymbol(tab.key, bodyName(tab.key))">
-            <b-table class="jd-table nakshatra-progress-table" :data="tab.rows" :row-class="rowClass" striped narrowed hoverable :paginated="tab.rows.length > 100" per-page="100">
+            <b-table class="jd-table nakshatra-timeline-table" :data="tab.rows" :row-class="rowClass" striped narrowed hoverable :paginated="tab.rows.length > 100" per-page="100">
               <b-table-column field="num" label="#" numeric v-slot="props">{{ props.row.num }}</b-table-column>
               <b-table-column field="name" label="Nakshatra" v-slot="props"><span class="nakshatra-name">{{ props.row.name }}</span></b-table-column>
               <b-table-column field="lord" label="Lord" v-slot="props"><BodyKey :value="props.row.lord" /></b-table-column>

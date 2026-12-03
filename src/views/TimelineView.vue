@@ -25,7 +25,7 @@ const aya = useAyanamshaChoice(() => view.ps)
 const bodies = reactive({ keys: [...CORE_BODY_KEYS] })
 const span = reactive({ unit: 'days' as 'days' | 'years', amount: 15, pd: 2 })
 
-interface ProgressItem {
+interface TimelineItem {
   lng: number
   lat: number
   lng_speed: number
@@ -35,12 +35,12 @@ interface ProgressItem {
   jd: number
 }
 
-interface ProgressBody {
+interface TimelineBody {
   key: string
-  items: ProgressItem[]
+  items: TimelineItem[]
 }
 
-interface ProgressResult {
+interface TimelineResult {
   date: unknown
   geo: GeoJson
   cs: string
@@ -50,10 +50,10 @@ interface ProgressResult {
   per_unit: number
   sidereal: boolean
   ayanamshas: AyanamshaValue[]
-  bodies: ProgressBody[]
+  bodies: TimelineBody[]
 }
 
-const { data, error, loading, run, lastUrl } = useEndpoint<ProgressResult>('/progress')
+const { data, error, loading, run, lastUrl } = useEndpoint<TimelineResult>('/timeline')
 /** The angle columns follow the coordinate system of the response. */
 const cols = computed(() => coordColumns(data.value?.cs))
 
@@ -82,7 +82,7 @@ function submit() {
 </script>
 
 <template>
-  <section class="view-page view-progress">
+  <section class="view-page view-timeline">
   <p class="view-subtitle subtitle">A series of positions over time, sampled a set number of times a day over a span of days or years.</p>
 
   <div class="view-form box horizontal-form">
@@ -109,9 +109,9 @@ function submit() {
 
   <ResultPanel :data="data" :error="error" :loading="loading" :last-url="lastUrl">
     <template #default>
-      <AyanamshaList :ayanamshas="(data as ProgressResult).ayanamshas" />
+      <AyanamshaList :ayanamshas="(data as TimelineResult).ayanamshas" />
       <b-tabs v-model="activeTab" size="is-small" :animated="false" class="rise-sets-tabs">
-        <b-tab-item v-for="body in (data as ProgressResult).bodies" :key="body.key" :label="withBodySymbol(body.key, bodyName(body.key))">
+        <b-tab-item v-for="body in (data as TimelineResult).bodies" :key="body.key" :label="withBodySymbol(body.key, bodyName(body.key))">
           <b-table :data="body.items" striped narrowed paginated per-page="100" class="jd-table">
             <b-table-column field="jd" label="Date-time" v-slot="props"><UtcTime :value="props.row.jd" /></b-table-column>
             <b-table-column :field="cols.first" :label="cols.firstLabel" v-slot="props">

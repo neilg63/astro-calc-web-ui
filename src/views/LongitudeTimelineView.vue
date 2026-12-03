@@ -29,19 +29,19 @@ const form = reactive({
   pd: 1,
 })
 
-interface ProgressItem {
+interface TimelineItem {
   jd: number
   lng: number
   lng_speed: number
 }
 
-interface ProgressResult {
+interface TimelineResult {
   date: unknown
   geo: GeoJson
   ps: string
   sidereal: boolean
   ayanamshas: AyanamshaValue[]
-  bodies: { key: string; items: ProgressItem[] }[]
+  bodies: { key: string; items: TimelineItem[] }[]
 }
 
 /** One sample of the series: a moment, and each body's longitude and its speed. */
@@ -50,7 +50,7 @@ interface Row {
   cells: Record<string, { lng: number; retrograde: boolean } | undefined>
 }
 
-const { data, error, loading, run, lastUrl } = useEndpoint<ProgressResult>('/progress')
+const { data, error, loading, run, lastUrl } = useEndpoint<TimelineResult>('/timeline')
 
 const columns = computed(() => data.value?.bodies.map((b) => b.key) ?? [])
 
@@ -91,7 +91,7 @@ function submit() {
 </script>
 
 <template>
-  <section class="view-page view-longitude-progress">
+  <section class="view-page view-longitude-timeline">
     <p class="view-subtitle subtitle">Ecliptic longitudes over time, the bodies side by side. A retrograde longitude is marked ℞.</p>
 
     <div class="view-form box horizontal-form">
@@ -119,14 +119,14 @@ function submit() {
     <ResultPanel :data="data" :error="error" :loading="loading" :last-url="lastUrl">
       <template #default="{ data: res }">
         <p class="result-summary">
-          {{ (res as ProgressResult).ps }} ·
-          <template v-if="(res as ProgressResult).sidereal && (res as ProgressResult).ayanamshas.length">
-            sidereal ({{ ayanamshaLabel((res as ProgressResult).ayanamshas[0].name) }}, {{ round((res as ProgressResult).ayanamshas[0].value, 4) }}°)
+          {{ (res as TimelineResult).ps }} ·
+          <template v-if="(res as TimelineResult).sidereal && (res as TimelineResult).ayanamshas.length">
+            sidereal ({{ ayanamshaLabel((res as TimelineResult).ayanamshas[0].name) }}, {{ round((res as TimelineResult).ayanamshas[0].value, 4) }}°)
           </template>
           <template v-else>tropical</template>
           · {{ rows.length }} samples
         </p>
-        <b-table :data="rows" striped narrowed scrollable paginated per-page="100" class="jd-table longitude-progress-table">
+        <b-table :data="rows" striped narrowed scrollable paginated per-page="100" class="jd-table longitude-timeline-table">
           <b-table-column field="jd" label="Date-time" v-slot="props"><UtcTime :value="props.row.jd" /></b-table-column>
           <b-table-column v-for="key in columns" :key="key" :label="withBodySymbol(key, bodyName(key))" v-slot="props">
             <span v-if="props.row.cells[key]" :class="{ 'is-retrograde': props.row.cells[key].retrograde }" :title="props.row.cells[key].retrograde ? 'Retrograde' : undefined">

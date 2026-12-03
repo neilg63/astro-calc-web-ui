@@ -37,7 +37,7 @@
  *                   .points-list (chart points as a horizontal definition list above a positions table;
  *                   -title, -items, -item, with .is-sidasc on the sidereal ascendant),
  *                   .ayanamsha-list (the response's ayanamsha values, in the same layout),
- *                   .longitude-progress-table, .is-retrograde (a longitude that is decreasing),
+ *                   .longitude-timeline-table, .is-retrograde (a longitude that is decreasing),
  *                   .station-event (an event on Stations: .is-peak, .is-retro-start, .is-retro-peak,
  *                   .is-retro-end; the start and end of a retrograde are italic and teal),
  *                   tr.is-nearest (the Stations row nearest the moment, in bold);
@@ -86,7 +86,10 @@
  *                   the last two are when the body entered the nakshatra and how long it stays, as days and hh:mm:ss;
  *                   .is-unknown where there is no time),
  *                   .nakshatra-moon (the line above it: the Moon's nakshatra, pada and lord);
- *                   .nakshatra-progress-tabs (Nakshatra Progress: one tab per body), .nakshatra-progress-table (a body's
+ *                   .sphutas-day (Sphutas: the line giving the weekday, day or night and the yoga), .sphutas-parts (the lords
+ *                   of the eight parts of the day or night; .is-lordless for the part with none), .sphutas-tables (the three
+ *                   tables side by side where there is room), .sphutas-table (each of them; rows are tr.sphuta-<key>);
+ *                   .nakshatra-timeline-tabs (Nakshatra Timeline: one tab per body), .nakshatra-timeline-table (a body's
  *                   listing: rows are tr.nakshatra-N and tr.lord-<body key> too, tr.is-current in bold for the one in
  *                   force and tr.is-retrograde in italics where the body came in backwards),
  *                   .nakshatra-motion (.is-direct or .is-retrograde: the cell that says which);
@@ -96,7 +99,7 @@
  *                   .place-search (place-name search; -name and -zone in its suggestions),
  *                   .local-time-field (the UTC date-time as clock time at the chosen place),
  *                   .utc-offset-field (its offset from UTC as ±hh:mm; .is-manual when typed by hand),
- *                   .span-amount, .span-per-unit (narrow number boxes on Progress),
+ *                   .span-amount, .span-per-unit (narrow number boxes on Graha Timeline),
  *                   .listing-fields, .listing-mode, .listing-before (the range of the Stations listing;
  *                   .is-manual when the days before were typed by hand),
  *                   .body-select, .historic-fields, .ayanamsha-fields, .house-system-select,
@@ -916,12 +919,12 @@
   transform: none;
 }
 
-/* Nakshatra Progress: the nakshatra in force, and those a body backed into. */
-#app .nakshatra-progress-table tr.is-current td {
+/* Nakshatra Timeline: the nakshatra in force, and those a body backed into. */
+#app .nakshatra-timeline-table tr.is-current td {
   font-weight: 700;
 }
 
-#app .nakshatra-progress-table tr.is-retrograde td {
+#app .nakshatra-timeline-table tr.is-retrograde td {
   font-style: italic;
 }
 
@@ -1071,7 +1074,7 @@
   max-width: 100%;
 }
 
-/* ---- Progress: narrow boxes for the span and the records per day ---- */
+/* ---- Timeline: narrow boxes for the span and the records per day ---- */
 
 #app .span-amount,
 #app .span-amount .control,
@@ -1247,12 +1250,12 @@
   margin-top: 1rem;
 }
 
-/* Longitude progress: one column per body. A retrograde longitude is marked. */
-#app .longitude-progress-table td {
+/* Longitude timeline: one column per body. A retrograde longitude is marked. */
+#app .longitude-timeline-table td {
   white-space: nowrap;
 }
 
-#app .longitude-progress-table .is-retrograde {
+#app .longitude-timeline-table .is-retrograde {
   color: var(--acw-accent-2);
 }
 
@@ -1498,4 +1501,16 @@
 #app .bulk-records-field {
   font-weight: 400;
   opacity: 0.7;
+}
+
+/* ---- Sphutas: three tables side by side where there is room ---- */
+#app .sphutas-tables {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr));
+  gap: 1rem;
+  align-items: start;
+}
+
+#app .sphutas-parts .is-lordless {
+  opacity: 0.5;
 }

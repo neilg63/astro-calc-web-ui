@@ -12,6 +12,7 @@ const LABELS: [keyof Angles, string][] = [
   ['mc', 'MC (midheaven)'],
   ['ic', 'IC'],
   ['armc', 'ARMC'],
+  ['nonagesimal', 'Nonagesimal (equal-house midheaven)'],
   ['vertex', 'Vertex'],
   ['equasc', 'Equatorial ascendant'],
   ['coasc1', 'Co-ascendant 1'],

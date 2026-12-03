@@ -96,7 +96,7 @@ interface StationsResult {
 
 const { data, error, loading, run, lastUrl } = useEndpoint<StationsResult>('/stations')
 
-/** One tab per body, as on the Progress page. */
+/** One tab per body, as on the Graha Timeline page. */
 const activeTab = ref(0)
 watch(data, (res) => {
   if (activeTab.value >= (res?.bodies.length ?? 0)) activeTab.value = 0
