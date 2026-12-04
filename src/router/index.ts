@@ -2,23 +2,25 @@ import { createRouter, createWebHistory } from 'vue-router'
 
 const routes = [
   { path: '/', name: 'home', component: () => import('../views/HomeView.vue'), meta: { label: 'Home' } },
-  { path: '/longitude', redirect: '/longitudes' },
-  { path: '/longitudes', name: 'longitudes', component: () => import('../views/LongitudesView.vue'), meta: { label: 'Longitudes' } },
+  // Extended Positions is a tab of the Positions page, which also took the place of Longitudes.
+  { path: '/longitude', redirect: '/positions' },
+  { path: '/longitudes', redirect: '/positions' },
   { path: '/position', redirect: '/positions' },
   { path: '/positions', name: 'positions', component: () => import('../views/PositionsView.vue'), meta: { label: 'Positions' } },
-  { path: '/extended-position', redirect: '/extended-positions' },
-  { path: '/extended-positions', name: 'extended-positions', component: () => import('../views/ExtendedPositionsView.vue'), meta: { label: 'Extended Positions' } },
+  { path: '/extended-position', redirect: { path: '/positions', query: { tab: 'extended' } } },
+  { path: '/extended-positions', redirect: { path: '/positions', query: { tab: 'extended' } } },
   { path: '/longitude-progress', redirect: '/longitude-timeline' },
   { path: '/longitude-timeline', name: 'longitude-timeline', component: () => import('../views/LongitudeTimelineView.vue'), meta: { label: 'Longitude Timeline' } },
   { path: '/progress', redirect: '/timeline' },
   { path: '/timeline', name: 'timeline', component: () => import('../views/TimelineView.vue'), meta: { label: 'Planet Timeline' } },
   { path: '/solar-system', name: 'solar-system', component: () => import('../views/SolarSystemView.vue'), meta: { label: 'Solar System' } },
-  { path: '/ascendant', name: 'ascendant', component: () => import('../views/AscendantView.vue'), meta: { label: 'Ascendant' } },
+  // The ascendant and the other points are a tab of the Houses page.
+  { path: '/ascendant', redirect: { path: '/houses', query: { tab: 'points' } } },
   { path: '/ascendant-progress', redirect: '/ascendant-timeline' },
   { path: '/ascendant-timeline', name: 'ascendant-timeline', component: () => import('../views/AscendantTimelineView.vue'), meta: { label: 'Ascendant Timeline' } },
   // The Angles page showed the same points as Ascendant.
-  { path: '/angles', redirect: '/ascendant' },
-  { path: '/houses', name: 'houses', component: () => import('../views/HousesView.vue'), meta: { label: 'Houses' } },
+  { path: '/angles', redirect: { path: '/houses', query: { tab: 'points' } } },
+  { path: '/houses', name: 'houses', component: () => import('../views/HousesView.vue'), meta: { label: 'Houses and Points' } },
   { path: '/ayanamsha', name: 'ayanamsha', component: () => import('../views/AyanamshaView.vue'), meta: { label: 'Ayanamsha' } },
   { path: '/rise-set', name: 'rise-set', component: () => import('../views/RiseSetView.vue'), meta: { label: 'Rise / Set' } },
   { path: '/rise-sets', name: 'rise-sets', component: () => import('../views/RiseSetsView.vue'), meta: { label: 'Rise / Set by Day' } },

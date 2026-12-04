@@ -29,10 +29,26 @@
  *                   .result-summary (one-line caption above a table),
  *                   .time-basis (UTC / local / Julian Day selector above results that show times),
  *                   .time-basis-note (says which, with the local offset; .is-local when local),
+ *                   .positions-tabs (Positions: the panes of results under the form: Positions, Extended,
+ *                   Ext. with speeds, Ecliptic Band, Sky Dome and Horizon Panorama; the page is .view-positions.is-<tab>, e.g.
+ *                   .is-positions, .is-extended_speeds, .is-dome),
+ *                   .sky-chart (a drawing of the bodies on the sky: .is-dome, .is-panorama or .is-ecliptic), .sky-chart-readout
+ *                   (the values of the body pointed at), .sky-chart-drawing (.sky-chart-below, the sky under the horizon;
+ *                   .sky-chart-sky; .sky-chart-grid, .is-dashed; .sky-chart-horizon, .is-ecliptic for the ecliptic itself;
+ *                   .sky-chart-sun-path; .sky-chart-compass, .sky-chart-scale, .sky-chart-sign; each body is
+ *                   g.sky-chart-body.body-<key>, .is-up or .is-down, .is-picked, holding .sky-chart-dot, -label and -hit),
+ *                   .sky-chart-caption, .sky-chart-legend (.sky-chart-key.is-up / .is-down),
+ *                   .houses-tabs (Houses and Points: the Houses pane, the House Dial pane, then the Sky Points pane headed by
+ *                   .houses-ascendant), .house-dial (the dial: .is-sectors for the 36 Gauquelin sectors), .house-dial-chart
+ *                   (.house-dial-ring, .is-tick; .house-dial-sign; g.house-dial-angle for AC, DC, MC and IC; each house is
+ *                   g.house-dial-house, .is-angular and .is-odd, holding .house-dial-wedge, -cusp and -number;
+ *                   .house-dial-name and -count at the centre), .house-dial-side (what goes beside the dial on a wide
+ *                   screen and under it otherwise: .house-dial-note, .house-dial-systems, the buttons,
+ *                   .house-dial-cusps (the list of cusps, each led by .house-dial-cusp-number),
  *                   .jd-table (tables of date-times), .rise-sets-tabs,
- *                   .houses-table (the cusps table on Houses: a row per system, a column per cusp,
- *                   cells at the points list's size; .is-wide with the 36 Gauquelin sectors, which scroll
- *                   sideways; -system is the short label, -fallback marks a system shown as another, -note says which),
+ *                   .houses-table (the cusps table on Houses: a row per system, a column per house,
+ *                   cells at the points list's size; the Gauquelin row is tr.is-sectors, each of its cells holding three
+ *                   .houses-table-sector.sector-<1 to 36>, one under another at 90% size; -system is the short label, -fallback marks a system shown as another, -note says which),
  *                   .points-table, .points-columns (current and historic points side by side),
  *                   .points-list (chart points as a horizontal definition list above a positions table;
  *                   -title, -items, -item, with .is-sidasc on the sidereal ascendant),
@@ -1271,9 +1287,14 @@
   font-style: italic;
 }
 
-/* With the 36 Gauquelin sectors the table scrolls sideways under its first column. */
-#app .houses-table.is-wide .table-wrapper {
-  overflow-x: auto;
+/* The 36 Gauquelin sectors go three to a cell, one under another and a little smaller. */
+#app .houses-table-sector {
+  display: block;
+  font-size: 90%;
+}
+
+#app .houses-table tr.is-sectors td {
+  vertical-align: top;
 }
 
 #app .houses-table-fallback {
@@ -1778,6 +1799,313 @@
   text-align: center;
   font-size: 0.85rem;
   opacity: 0.8;
+}
+
+/* ---- Positions: drawings of the bodies on the sky ---- */
+#app .sky-chart {
+  --sky-up: #d85a30;
+  --sky-down: #888780;
+  max-width: 48rem;
+  margin: 0 auto;
+}
+
+#app .sky-chart-readout {
+  min-height: 1.5rem;
+  margin-bottom: 0.25rem;
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+
+#app .sky-chart-drawing {
+  display: block;
+  width: 100%;
+  height: auto;
+  color: var(--bulma-text);
+}
+
+#app .sky-chart-drawing text {
+  fill: currentColor;
+  text-anchor: middle;
+  dominant-baseline: central;
+  font-size: 12px;
+}
+
+#app .sky-chart-below {
+  fill: rgba(136, 135, 128, 0.14);
+  stroke: currentColor;
+  stroke-opacity: 0.25;
+  stroke-width: 0.6;
+}
+
+#app .sky-chart.is-panorama .sky-chart-below {
+  stroke: none;
+}
+
+#app .sky-chart-sky {
+  fill: var(--bulma-body-background-color);
+}
+
+#app .sky-chart-sun-path {
+  fill: rgba(127, 119, 221, 0.12);
+}
+
+#app .sky-chart-grid {
+  fill: none;
+  stroke: currentColor;
+  stroke-opacity: 0.16;
+  stroke-width: 0.6;
+}
+
+#app .sky-chart-grid.is-dashed {
+  stroke-dasharray: 3 3;
+}
+
+#app .sky-chart-horizon {
+  fill: none;
+  stroke: currentColor;
+  stroke-opacity: 0.7;
+  stroke-width: 1.3;
+}
+
+#app .sky-chart-drawing .sky-chart-compass {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+#app .sky-chart-drawing .sky-chart-scale {
+  font-size: 11px;
+  fill-opacity: 0.7;
+}
+
+#app .sky-chart-drawing .sky-chart-scale.is-start {
+  text-anchor: start;
+}
+
+#app .sky-chart-drawing .sky-chart-scale.is-end {
+  text-anchor: end;
+}
+
+#app .sky-chart-drawing .sky-chart-sign {
+  font-size: 15px;
+}
+
+#app .sky-chart-body {
+  cursor: pointer;
+  outline: none;
+}
+
+#app .sky-chart-body.is-up .sky-chart-dot {
+  fill: var(--sky-up);
+  stroke: var(--sky-up);
+  stroke-width: 1.5;
+}
+
+#app .sky-chart-body.is-down .sky-chart-dot {
+  fill: var(--bulma-body-background-color);
+  stroke: var(--sky-down);
+  stroke-width: 1.5;
+}
+
+#app .sky-chart-body.is-down rect.sky-chart-dot {
+  stroke: var(--sky-up);
+}
+
+#app .sky-chart-drawing .sky-chart-label {
+  font-size: 16px;
+}
+
+#app .sky-chart-drawing .sky-chart-label.is-angle {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+#app .sky-chart-body.is-picked .sky-chart-label,
+#app .sky-chart-body:focus-visible .sky-chart-label {
+  font-weight: 700;
+  fill: var(--bulma-primary);
+}
+
+#app .sky-chart-hit {
+  fill: transparent;
+}
+
+#app .sky-chart-caption {
+  text-align: center;
+  font-size: 0.85rem;
+  opacity: 0.8;
+  margin-bottom: 0.25rem;
+}
+
+#app .sky-chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.25rem;
+  font-size: 0.8rem;
+  opacity: 0.85;
+}
+
+#app .sky-chart-key::before {
+  content: '';
+  display: inline-block;
+  box-sizing: border-box;
+  width: 0.7rem;
+  height: 0.7rem;
+  margin-right: 0.4rem;
+  border-radius: 50%;
+  vertical-align: -0.05rem;
+  background: var(--sky-up);
+}
+
+#app .sky-chart-key.is-down::before {
+  background: none;
+  border: 1.5px solid var(--sky-down);
+}
+
+/* ---- Houses and Points: the dial of one house system at a time ---- */
+#app .house-dial {
+  --dial-even: 127, 119, 221;
+  --dial-odd: 29, 158, 117;
+  --dial-angle: #d85a30;
+  max-width: 46rem;
+  margin: 0 auto;
+}
+
+#app .house-dial-chart {
+  display: block;
+  width: 100%;
+  height: auto;
+  color: var(--bulma-text);
+}
+
+#app .house-dial-chart text {
+  fill: currentColor;
+  text-anchor: middle;
+  dominant-baseline: central;
+  font-size: 12px;
+}
+
+#app .house-dial-ring {
+  fill: none;
+  stroke: currentColor;
+  stroke-opacity: 0.3;
+  stroke-width: 0.6;
+}
+
+#app .house-dial-ring.is-tick {
+  stroke-width: 0.5;
+}
+
+#app .house-dial-chart .house-dial-sign {
+  font-size: 17px;
+}
+
+#app .house-dial-angle line {
+  stroke: var(--dial-angle);
+  stroke-width: 2;
+}
+
+#app .house-dial-chart .house-dial-angle text {
+  fill: var(--dial-angle);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+#app .house-dial-wedge {
+  fill: rgba(var(--dial-even), 0.15);
+  stroke: none;
+}
+
+#app .house-dial-house.is-odd .house-dial-wedge {
+  fill: rgba(var(--dial-odd), 0.13);
+}
+
+#app .house-dial-cusp {
+  stroke: currentColor;
+  stroke-opacity: 0.35;
+  stroke-width: 0.7;
+}
+
+#app .house-dial-house.is-angular .house-dial-cusp {
+  stroke-opacity: 1;
+  stroke-width: 1.4;
+}
+
+#app .house-dial-chart .house-dial-number {
+  font-size: 13px;
+  fill-opacity: 0.7;
+}
+
+#app .house-dial.is-sectors .house-dial-number {
+  font-size: 11px;
+}
+
+#app .house-dial-house.is-angular .house-dial-number {
+  font-weight: 600;
+  fill-opacity: 1;
+}
+
+#app .house-dial-chart .house-dial-name {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+#app .house-dial-chart .house-dial-count {
+  fill-opacity: 0.7;
+}
+
+#app .house-dial-note {
+  min-height: 1.4rem;
+  margin-bottom: 0.6rem;
+  text-align: center;
+  font-size: 0.85rem;
+  opacity: 0.8;
+}
+
+#app .house-dial-systems {
+  justify-content: center;
+}
+
+#app .house-dial-cusps {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr));
+  gap: 0.25rem 0.5rem;
+  margin: 0.5rem 0 0;
+  list-style: none;
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* On a wide screen in landscape the note, buttons and cusps sit to the right of the dial, so that all of it shows at once. */
+@media (orientation: landscape) and (min-width: 60rem) {
+  #app .house-dial {
+    display: grid;
+    grid-template-columns: minmax(0, 1.5fr) minmax(16rem, 1fr);
+    align-items: center;
+    gap: 1.5rem;
+    max-width: none;
+  }
+
+  #app .house-dial-chart {
+    max-height: calc(100vh - 6rem);
+  }
+
+  #app .house-dial-note {
+    text-align: left;
+  }
+
+  #app .house-dial-systems {
+    justify-content: flex-start;
+  }
+
+  #app .house-dial-cusps {
+    grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr));
+  }
+}
+
+#app .house-dial-cusp-number {
+  display: inline-block;
+  min-width: 1.5rem;
+  font-weight: 600;
 }
 
 /* ---- Full screen: a view over the whole screen, its drawing filling what the controls leave ---- */

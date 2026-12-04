@@ -248,7 +248,7 @@ const perPage = usePerPage()
         <b-input size="is-small" type="textarea" rows="7" v-model="form.body" spellcheck="false" />
       </b-field>
       <SheetSource v-else ref="sheet" class="bulk-sheet" :kind="form.kind" />
-      <RunButton :loading="loading" @click="submit" />
+      <RunButton no-preload :loading="loading" @click="submit" />
     </div>
 
     <b-notification v-if="parseError.message" type="is-danger" :closable="false">{{ parseError.message }}</b-notification>
