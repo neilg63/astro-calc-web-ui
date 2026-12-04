@@ -86,6 +86,9 @@
  *                   the last two are when the body entered the nakshatra and how long it stays, as days and hh:mm:ss;
  *                   .is-unknown where there is no time),
  *                   .nakshatra-moon (the line above it: the Moon's nakshatra, pada and lord);
+ *                   .longitude-timeline-tabs (Longitude Timeline: the Wheel tab, then the Table tab),
+ *                   .rows-per-page (the rows-per-page setting, in Settings and at the foot of every paged table, to the
+ *                   left of its pagination: a select and, for Custom, .rows-per-page-custom);
  *                   .fullscreen-view (a block that can take the whole screen: the wheel and the Solar System's .orbit-view;
  *                   styled by :fullscreen while it does, or .is-maximised where it can only fill the window;
  *                   html.has-maximised-view stops the page behind from scrolling), .fullscreen-toggle (the button that switches it);
@@ -96,6 +99,14 @@
  *                   g.timeline-wheel-body.body-<key>, .is-retrograde when moving backwards, holding
  *                   .timeline-wheel-mark, -glyph, -degree and -dot; .timeline-wheel-aspect.is-soft or .is-hard),
  *                   .timeline-wheel-legend (.timeline-wheel-key.is-soft / .is-hard);
+ *                   .ascendant-timeline-tabs (Ascendant Timeline: the Dial tab, then the Table tab),
+ *                   .ascendant-dial (the Dial tab: a 24-hour face with the signs rising round it; it shares the wheel's
+ *                   .timeline-wheel-controls), .ascendant-dial-chart (the drawing: .ascendant-dial-wedge.is-even or
+ *                   .is-odd, .is-active for the sign rising now; .ascendant-dial-sign, -length and -time with its
+ *                   -lead line; .ascendant-dial-ring; .ascendant-dial-hour, .is-major every three, and -hour-label;
+ *                   .ascendant-dial-place, -clock and -ascendant at the centre; .ascendant-dial-hand and -hub;
+ *                   .ascendant-dial-reference, the mark of the reference time on the face),
+ *                   .ascendant-dial-legend;
  *                   .sphutas-day (Sphutas: the line giving the weekday, day or night and the yoga), .sphutas-parts (the lords
  *                   of the eight parts of the day or night; .is-lordless for the part with none), .sphutas-tables (the three
  *                   tables side by side where there is room), .sphutas-table (each of them; rows are tr.sphuta-<key>);
@@ -109,7 +120,8 @@
  *                   .place-search (place-name search; -name and -zone in its suggestions),
  *                   .local-time-field (the UTC date-time as clock time at the chosen place),
  *                   .utc-offset-field (its offset from UTC as ±hh:mm; .is-manual when typed by hand),
- *                   .span-amount, .span-per-unit (narrow number boxes on Planet Timeline),
+ *                   .span-amount (the narrow number box of a timeline's span),
+ *                   .per-day-select (the samples-per-day select of the timelines),
  *                   .listing-fields, .listing-mode, .listing-before (the range of the Stations listing;
  *                   .is-manual when the days before were typed by hand),
  *                   .body-select, .historic-fields, .ayanamsha-fields, .house-system-select,
@@ -1116,19 +1128,11 @@
   max-width: 4em;
 }
 
-#app .span-per-unit,
-#app .span-per-unit .control,
-#app .horizontal-form .span-per-unit .b-numberinput input {
-  min-width: 0;
-  max-width: 3em;
-}
-
 #app .listing-before.is-manual input {
   border-color: var(--acw-accent-2);
 }
 
-#app .span-amount > label,
-#app .span-per-unit > label {
+#app .span-amount > label {
   max-width: none;
   overflow: visible;
   white-space: nowrap;
@@ -1666,6 +1670,116 @@
   border-top: 2px dashed var(--wheel-hard);
 }
 
+/* ---- Ascendant Timeline dial: a 24-hour face with a wedge for each sign's time rising ---- */
+#app .ascendant-dial {
+  --dial-even: 127, 119, 221;
+  --dial-odd: 29, 158, 117;
+  --dial-hand: #d85a30;
+  max-width: 44rem;
+  margin: 0 auto;
+}
+
+#app .ascendant-dial-chart {
+  display: block;
+  width: 100%;
+  height: auto;
+  color: var(--bulma-text);
+}
+
+#app .ascendant-dial-chart text {
+  fill: currentColor;
+  text-anchor: middle;
+  dominant-baseline: central;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+#app .ascendant-dial-wedge {
+  stroke: currentColor;
+  stroke-opacity: 0.3;
+  stroke-width: 0.6;
+  transition: fill 0.3s;
+}
+
+#app .ascendant-dial-wedge.is-even {
+  fill: rgba(var(--dial-even), 0.22);
+}
+
+#app .ascendant-dial-wedge.is-odd {
+  fill: rgba(var(--dial-odd), 0.22);
+}
+
+#app .ascendant-dial-wedge.is-even.is-active {
+  fill: rgba(var(--dial-even), 0.6);
+}
+
+#app .ascendant-dial-wedge.is-odd.is-active {
+  fill: rgba(var(--dial-odd), 0.6);
+}
+
+#app .ascendant-dial-chart .ascendant-dial-sign {
+  font-size: 18px;
+  pointer-events: none;
+}
+
+#app .ascendant-dial-chart .ascendant-dial-length,
+#app .ascendant-dial-chart .ascendant-dial-hour-label,
+#app .ascendant-dial-chart .ascendant-dial-place,
+#app .ascendant-dial-chart .ascendant-dial-ascendant {
+  fill-opacity: 0.7;
+}
+
+#app .ascendant-dial-chart .ascendant-dial-clock {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+#app .ascendant-dial-lead {
+  stroke: currentColor;
+  stroke-opacity: 0.25;
+  stroke-width: 0.5;
+  stroke-dasharray: 2 2;
+}
+
+#app .ascendant-dial-ring {
+  fill: none;
+  stroke: currentColor;
+  stroke-opacity: 0.3;
+  stroke-width: 0.6;
+}
+
+#app .ascendant-dial-hour {
+  stroke: currentColor;
+  stroke-opacity: 0.6;
+  stroke-width: 0.6;
+}
+
+#app .ascendant-dial-hour.is-major {
+  stroke-width: 1.2;
+}
+
+#app .ascendant-dial-hand line {
+  stroke: var(--dial-hand);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+}
+
+#app .ascendant-dial-hand polygon,
+#app .ascendant-dial-hub {
+  fill: var(--dial-hand);
+}
+
+#app .ascendant-dial-reference {
+  fill: var(--dial-hand);
+  fill-opacity: 0.55;
+}
+
+#app .ascendant-dial-legend {
+  text-align: center;
+  font-size: 0.85rem;
+  opacity: 0.8;
+}
+
 /* ---- Full screen: a view over the whole screen, its drawing filling what the controls leave ---- */
 #app .fullscreen-toggle {
   margin-left: auto;
@@ -1714,4 +1828,13 @@
 
 html.has-maximised-view {
   overflow: hidden;
+}
+
+/* At the foot of a table the setting sits on one line with the pagination. */
+#app .b-table .rows-per-page {
+  margin-bottom: 0;
+}
+
+#app .rows-per-page-custom {
+  max-width: 6rem;
 }

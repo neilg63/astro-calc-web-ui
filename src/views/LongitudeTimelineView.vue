@@ -2,12 +2,13 @@
 import { ayanamshaApplies, useAyanamshaKey } from '../lib/queryForms'
 import { withBodySymbol } from '../lib/bodies'
 import RunButton from '../components/RunButton.vue'
+import PerDaySelect from '../components/PerDaySelect.vue'
 import { ayanamshaLabel } from '../lib/zodiac'
-import { computed, reactive } from 'vue'
+import { computed, reactive, ref } from 'vue'
 import { useEndpoint } from '../api/useEndpoint'
 import { CORE_BODY_KEYS, useReferenceStore } from '../stores/reference'
-import { momentParams, useMomentForm, useViewForm, viewLocation } from '../lib/queryForms'
-import { observableBodies } from '../lib/perspectives'
+import { hourStartParams, sampleIndexAt, useMomentForm, useViewForm, viewLocation } from '../lib/queryForms'
+import { isTerrestrial, observableBodies } from '../lib/perspectives'
 import MomentFields from '../components/MomentFields.vue'
 import ViewFields from '../components/ViewFields.vue'
 import AyanamshaSelect from '../components/AyanamshaSelect.vue'
@@ -15,6 +16,9 @@ import BodySelect from '../components/BodySelect.vue'
 import UtcTime from '../components/UtcTime.vue'
 import ResultPanel from '../components/ResultPanel.vue'
 import DegreeValue from '../components/DegreeValue.vue'
+import TimelineWheel from '../components/TimelineWheel.vue'
+import RowsPerPage from '../components/RowsPerPage.vue'
+import { usePerPage } from '../lib/paging'
 import { round } from '../lib/format'
 import type { AyanamshaValue, GeoJson } from '../api/types'
 
@@ -26,8 +30,15 @@ const form = reactive({
   bodies: [...CORE_BODY_KEYS],
   unit: 'days' as 'days' | 'years',
   amount: 30,
-  pd: 1,
+  // Hourly: fine enough for the wheel to show the Moon moving smoothly.
+  pd: 24,
 })
+
+/** The wheel first, then the table. */
+const activeTab = ref(0)
+
+/** The rows-per-page setting, which this page's table follows and can change. */
+const perPage = usePerPage()
 
 interface TimelineItem {
   jd: number
@@ -74,10 +85,17 @@ function bodyName(key: string): string {
   return reference.bodies.find((b) => b.key === key)?.name ?? key
 }
 
+/** The time asked for, as a Julian Day. The samples start at the top of its hour. */
+const refTime = ref<number | null>(null)
+/** The row in force at the reference time: the last at or before it. */
+const referenceRow = computed(() => rows.value[sampleIndexAt(rows.value.map((r) => r.jd), refTime.value)] ?? null)
+
 function submit() {
+  const start = hourStartParams(moment)
+  refTime.value = start.reference
   run({
     bodies: observableBodies(form.bodies, view.ps),
-    ...momentParams(moment),
+    ...start.params,
     cs: 'ecl',
     ps: view.ps,
     loc: viewLocation(view),
@@ -92,7 +110,7 @@ function submit() {
 
 <template>
   <section class="view-page view-longitude-timeline">
-    <p class="view-subtitle subtitle">Ecliptic longitudes over time, the bodies side by side. A retrograde longitude is marked ℞.</p>
+    <p class="view-subtitle subtitle">Ecliptic longitudes over time: the bodies moving round the zodiac wheel, and side by side in a table. A retrograde longitude is marked ℞.</p>
 
     <div class="view-form box horizontal-form">
       <BodySelect v-model="form.bodies" :perspective="view.ps" />
@@ -108,9 +126,7 @@ function submit() {
         <b-field class="span-amount" :label="form.unit === 'days' ? 'Days' : 'Years'" :title="form.unit === 'days' ? 'Number of days' : 'Number of years'" label-position="on-border">
           <b-numberinput size="is-small" v-model="form.amount" :min="0" :controls="false" />
         </b-field>
-        <b-field class="span-per-unit" label="Per day" title="Records per day" label-position="on-border">
-          <b-numberinput size="is-small" v-model="form.pd" :min="0.01" step="any" :controls="false" />
-        </b-field>
+        <PerDaySelect v-model="form.pd" />
       </b-field>
       <AyanamshaSelect v-if="ayanamshaApplies(view.ps)" v-model="aya" />
       <RunButton :loading="loading" @click="submit" />
@@ -125,8 +141,15 @@ function submit() {
           </template>
           <template v-else>tropical</template>
           · {{ rows.length }} samples
+          <template v-if="refTime !== null"> · reference time <UtcTime :value="refTime" /></template>
         </p>
-        <b-table :data="rows" striped narrowed scrollable paginated per-page="100" class="jd-table longitude-timeline-table">
+        <b-tabs v-model="activeTab" size="is-small" :animated="false" class="rise-sets-tabs longitude-timeline-tabs">
+          <b-tab-item label="Wheel" icon="chart-donut">
+            <TimelineWheel :bodies="(res as TimelineResult).bodies" :name-of="bodyName" :terrestrial="isTerrestrial((res as TimelineResult).ps)" :moment="refTime" />
+          </b-tab-item>
+          <b-tab-item label="Table" icon="table">
+            <b-table :data="rows" striped narrowed scrollable :paginated="rows.length > perPage" :per-page="perPage" class="jd-table longitude-timeline-table" :row-class="(row: Row) => (row.jd === referenceRow?.jd ? 'is-selected' : '')">
+              <template #bottom-left><RowsPerPage /></template>
           <b-table-column field="jd" label="Date-time" v-slot="props"><UtcTime :value="props.row.jd" /></b-table-column>
           <b-table-column v-for="key in columns" :key="key" :label="withBodySymbol(key, bodyName(key))" v-slot="props">
             <span v-if="props.row.cells[key]" :class="{ 'is-retrograde': props.row.cells[key].retrograde }" :title="props.row.cells[key].retrograde ? 'Retrograde' : undefined">
@@ -134,7 +157,9 @@ function submit() {
             </span>
             <template v-else>—</template>
           </b-table-column>
-        </b-table>
+            </b-table>
+          </b-tab-item>
+        </b-tabs>
       </template>
     </ResultPanel>
   </section>

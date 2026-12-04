@@ -2,6 +2,7 @@ import { computed, reactive, type WritableComputedRef } from 'vue'
 import type { AspectDef, HistoricChoice, MomentChoice } from '../stores/preferences'
 import { usePreferencesStore } from '../stores/preferences'
 import { perspective, type PerspectiveKey } from './perspectives'
+import { currentJulianDay, dateTimeStringToJul, julToIsoDateTime } from './julian-date'
 
 /** Serializes aspect definitions into the API's `angle:orb,angle:orb` form. */
 export function aspectsParam(defs: AspectDef[]): string {
@@ -33,6 +34,30 @@ export function momentParams(form: MomentForm): Record<string, unknown> {
     default:
       return {}
   }
+}
+
+/**
+ * The moment of a timeline. Its samples start at the top of the UTC hour the reference time
+ * falls in, so that hourly and daily steps land on whole hours: for 17:35:31 the query is
+ * sent for 17:00:00. `reference` is the time asked for, as a Julian Day, for the page to
+ * mark among the samples.
+ */
+export function hourStartParams(form: MomentForm): { params: Record<string, unknown>; reference: number | null } {
+  const asked = form.mode === 'jd' ? form.jd : form.mode === 'dt' ? dateTimeStringToJul(form.dt) : currentJulianDay()
+  // An unreadable date-time is sent as it is, for the API to refuse.
+  if (asked === null || !Number.isFinite(asked)) return { params: momentParams(form), reference: null }
+  const reference = asked
+  // A Julian Day starts at noon. The margin keeps a time already on the hour from slipping back one.
+  const start = Math.floor((reference + 0.5) * 24 + 1e-6) / 24 - 0.5
+  return { params: form.mode === 'jd' ? { jd: start } : { dt: julToIsoDateTime(start) }, reference }
+}
+
+/** Which of a series of samples, in order of time, is the last at or before a moment; -1 when none is. */
+export function sampleIndexAt(jds: number[], moment: number | null): number {
+  if (moment === null || !jds.length || moment < jds[0]! || moment > jds[jds.length - 1]! + (jds.length > 1 ? jds[1]! - jds[0]! : 0)) return -1
+  let i = 0
+  while (i + 1 < jds.length && jds[i + 1]! <= moment) i++
+  return i
 }
 
 /** The zodiac of a form: an ayanamsha key (none for tropical) and whether longitudes are sidereal. */

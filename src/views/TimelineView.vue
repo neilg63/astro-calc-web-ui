@@ -1,10 +1,13 @@
 <script setup lang="ts">
+import { usePerPage } from '../lib/paging'
+import RowsPerPage from '../components/RowsPerPage.vue'
 import { withBodySymbol } from '../lib/bodies'
 import RunButton from '../components/RunButton.vue'
+import PerDaySelect from '../components/PerDaySelect.vue'
 import { computed, reactive, ref, watch } from 'vue'
 import { useEndpoint } from '../api/useEndpoint'
 import { CORE_BODY_KEYS, useReferenceStore } from '../stores/reference'
-import { ayanamshaApplies, momentParams, useAyanamshaChoice, useMomentForm, useViewForm, viewParams } from '../lib/queryForms'
+import { ayanamshaApplies, hourStartParams, sampleIndexAt, useAyanamshaChoice, useMomentForm, useViewForm, viewParams } from '../lib/queryForms'
 import MomentFields from '../components/MomentFields.vue'
 import ViewFields from '../components/ViewFields.vue'
 import AyanamshaFields from '../components/AyanamshaFields.vue'
@@ -69,10 +72,20 @@ function bodyName(key: string): string {
   return reference.bodies.find((b) => b.key === key)?.name ?? key
 }
 
+/** The time asked for, as a Julian Day. The samples start at the top of its hour. */
+const refTime = ref<number | null>(null)
+/** The time of the sample in force at the reference time: the last at or before it. */
+const referenceJd = computed(() => {
+  const jds = data.value?.bodies[0]?.items.map((i) => i.jd) ?? []
+  return jds[sampleIndexAt(jds, refTime.value)] ?? null
+})
+
 function submit() {
+  const start = hourStartParams(moment)
+  refTime.value = start.reference
   run({
     bodies: observableBodies(bodies.keys, view.ps),
-    ...momentParams(moment),
+    ...start.params,
     ...viewParams(view),
     aya: aya.value.aya,
     sid: aya.value.sid ? 1 : undefined,
@@ -81,6 +94,9 @@ function submit() {
     years: span.unit === 'years' ? span.amount : undefined,
   })
 }
+
+/** Rows on a page of the tables: the setting, which also hides the pagination of a short table. */
+const perPage = usePerPage()
 </script>
 
 <template>
@@ -102,9 +118,7 @@ function submit() {
       <b-field class="span-amount" :label="span.unit === 'days' ? 'Days' : 'Years'" :title="span.unit === 'days' ? 'Number of days' : 'Number of years'" label-position="on-border">
         <b-numberinput size="is-small" v-model="span.amount" :min="0" :controls="false" />
       </b-field>
-      <b-field class="span-per-unit" label="Per day" title="Records per day" label-position="on-border">
-        <b-numberinput size="is-small" v-model="span.pd" :min="0.01" step="any" :controls="false" />
-      </b-field>
+      <PerDaySelect v-model="span.pd" />
     </b-field>
     <RunButton :loading="loading" @click="submit" />
   </div>
@@ -112,13 +126,15 @@ function submit() {
   <ResultPanel :data="data" :error="error" :loading="loading" :last-url="lastUrl">
     <template #default>
       <AyanamshaList :ayanamshas="(data as TimelineResult).ayanamshas" />
+      <p v-if="refTime !== null" class="result-summary">Reference time <UtcTime :value="refTime" /> · samples from the top of that hour (UTC)</p>
       <b-tabs v-model="activeTab" size="is-small" :animated="false" class="rise-sets-tabs">
         <!-- The wheel shows ecliptic longitudes, so it is offered only for those. -->
         <b-tab-item v-if="cols.ecliptic" label="Wheel" icon="chart-donut">
-          <TimelineWheel :bodies="(data as TimelineResult).bodies" :name-of="bodyName" :terrestrial="isTerrestrial((data as TimelineResult).ps)" />
+          <TimelineWheel :bodies="(data as TimelineResult).bodies" :name-of="bodyName" :terrestrial="isTerrestrial((data as TimelineResult).ps)" :moment="refTime" />
         </b-tab-item>
         <b-tab-item v-for="body in (data as TimelineResult).bodies" :key="body.key" :label="withBodySymbol(body.key, bodyName(body.key))">
-          <b-table :data="body.items" striped narrowed paginated per-page="100" class="jd-table">
+          <b-table :data="body.items" striped narrowed :paginated="body.items.length > perPage" :per-page="perPage" class="jd-table" :row-class="(row: TimelineItem) => (row.jd === referenceJd ? 'is-selected' : '')">
+            <template #bottom-left><RowsPerPage /></template>
             <b-table-column field="jd" label="Date-time" v-slot="props"><UtcTime :value="props.row.jd" /></b-table-column>
             <b-table-column :field="cols.first" :label="cols.firstLabel" v-slot="props">
               <DegreeValue v-if="cols.ecliptic" :value="props.row[cols.first]" />

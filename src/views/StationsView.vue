@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { usePerPage } from '../lib/paging'
+import RowsPerPage from '../components/RowsPerPage.vue'
 import { withBodySymbol } from '../lib/bodies'
 import RunButton from '../components/RunButton.vue'
 import { computed, reactive, ref, watch } from 'vue'
@@ -128,6 +130,9 @@ function submit() {
   const start = listing.mode === 'dt' ? dateTimeStringToJul(startDt.value) : startJd.value
   run({ bodies: bodies.keys, jd: jd6(isNumber(start) ? start : at - START_DAYS_BEFORE), jd2: jd6(at) })
 }
+
+/** Rows on a page of the tables: the setting, which also hides the pagination of a short table. */
+const perPage = usePerPage()
 </script>
 
 <template>
@@ -184,7 +189,8 @@ function submit() {
           <p class="result-summary">
             At the start of the listing: {{ body.retrograde ? 'retrograde' : 'direct' }}, speed {{ round(body.speed) }}° per day
           </p>
-          <b-table :data="body.stations" :row-class="rowClass(body)" striped narrowed paginated per-page="100" class="jd-table">
+          <b-table :data="body.stations" :row-class="rowClass(body)" striped narrowed :paginated="body.stations.length > perPage" :per-page="perPage" class="jd-table">
+            <template #bottom-left><RowsPerPage /></template>
             <b-table-column field="utc" label="When" v-slot="props"><UtcTime :value="props.row" /></b-table-column>
             <b-table-column field="type" label="Event" v-slot="props"><span class="station-event" :class="`is-${props.row.type}`">{{ EVENT_LABELS[props.row.type] ?? props.row.type }}</span></b-table-column>
             <b-table-column field="speed" label="Speed at station" numeric v-slot="props">{{ round(props.row.speed) }}</b-table-column>

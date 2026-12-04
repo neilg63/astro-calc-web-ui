@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { usePerPage } from '../lib/paging'
+import RowsPerPage from '../components/RowsPerPage.vue'
 import { useAyanamshaKey } from '../lib/queryForms'
 import BodyKey from '../components/BodyKey.vue'
 import RunButton from '../components/RunButton.vue'
@@ -196,6 +198,9 @@ function submit() {
     { path: form.source === 'sheet' ? `${PATHS[form.kind]}/sheet` : PATHS[form.kind], body },
   )
 }
+
+/** Rows on a page of the tables: the setting, which also hides the pagination of a short table. */
+const perPage = usePerPage()
 </script>
 
 <template>
@@ -286,7 +291,8 @@ function submit() {
         </div>
 
         <template v-if="(res as BulkResult).charts">
-          <b-table v-if="listing === 'by_body'" :data="chartRows" striped narrowed paginated per-page="100" pagination-size="is-small">
+          <b-table v-if="listing === 'by_body'" :data="chartRows" striped narrowed :paginated="chartRows.length > perPage" :per-page="perPage" pagination-size="is-small">
+            <template #bottom-left><RowsPerPage /></template>
             <b-table-column field="ref" label="Record" v-slot="props">{{ props.row.ref }}</b-table-column>
             <b-table-column field="when" label="Date (UTC)" v-slot="props"><RecordTime :value="props.row.when" :tzo="props.row.tzo" /></b-table-column>
             <b-table-column field="key" label="Body" v-slot="props"><BodyKey :value="props.row.key" /></b-table-column>
@@ -297,7 +303,8 @@ function submit() {
             <b-table-column field="engine" label="Engine" v-slot="props">{{ props.row.engine }}</b-table-column>
           </b-table>
 
-          <b-table v-else :key="listing" class="bulk-records-table" :data="recordRows" striped narrowed paginated per-page="100" pagination-size="is-small">
+          <b-table v-else :key="listing" class="bulk-records-table" :data="recordRows" striped narrowed :paginated="recordRows.length > perPage" :per-page="perPage" pagination-size="is-small">
+            <template #bottom-left><RowsPerPage /></template>
             <b-table-column field="ref" label="Record" sticky v-slot="props">{{ props.row.ref }}</b-table-column>
             <b-table-column field="when" label="Date (UTC)" v-slot="props"><RecordTime :value="props.row.when" :tzo="props.row.tzo" /></b-table-column>
             <template v-for="key in chartKeys" :key="key">
@@ -321,7 +328,8 @@ function submit() {
           </b-table>
         </template>
 
-        <b-table v-else :data="matchRows" striped narrowed paginated per-page="100" pagination-size="is-small">
+        <b-table v-else :data="matchRows" striped narrowed :paginated="matchRows.length > perPage" :per-page="perPage" pagination-size="is-small">
+          <template #bottom-left><RowsPerPage /></template>
           <b-table-column field="ref_a" label="Record A" v-slot="props">{{ props.row.ref_a }}</b-table-column>
           <b-table-column field="a" label="Body A" v-slot="props"><BodyKey :value="props.row.a" /></b-table-column>
           <b-table-column field="lng_a" label="Longitude A" v-slot="props"><DegreeValue :value="props.row.lng_a" /></b-table-column>

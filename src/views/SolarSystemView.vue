@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { usePerPage } from '../lib/paging'
+import RowsPerPage from '../components/RowsPerPage.vue'
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import FullscreenToggle from '../components/FullscreenToggle.vue'
 import { useFullscreen } from '../lib/fullscreen'
@@ -346,6 +348,9 @@ function pickDay(row: DayItem) {
 /** The Orbits tab's controls, diagram and note, which can take the whole screen. */
 const orbitView = ref<HTMLElement | null>(null)
 const fullscreen = useFullscreen(orbitView)
+
+/** Rows on a page of the tables: the setting, which also hides the pagination of a short table. */
+const perPage = usePerPage()
 </script>
 
 <template>
@@ -422,7 +427,8 @@ const fullscreen = useFullscreen(orbitView)
             </div>
           </b-tab-item>
           <b-tab-item v-for="body in helioBodies" :key="body.key" :label="withBodySymbol(body.key, bodyName(body.key))">
-            <b-table class="jd-table solar-system-table" :data="body.items" :row-class="rowClass" striped narrowed hoverable paginated per-page="100" @click="pickDay">
+            <b-table class="jd-table solar-system-table" :data="body.items" :row-class="rowClass" striped narrowed hoverable :paginated="body.items.length > perPage" :per-page="perPage" @click="pickDay">
+              <template #bottom-left><RowsPerPage /></template>
               <b-table-column field="jd" label="Date-time" v-slot="props"><UtcTime :value="props.row.jd" /></b-table-column>
               <b-table-column field="helio.lng" label="Longitude" v-slot="props"><HelioGeoValue kind="longitude" :helio="props.row.helio.lng" :geo="props.row.geo?.lng" /></b-table-column>
               <b-table-column field="helio.lat" label="Latitude" numeric v-slot="props"><HelioGeoValue kind="degrees" :helio="props.row.helio.lat" :geo="props.row.geo?.lat" /></b-table-column>

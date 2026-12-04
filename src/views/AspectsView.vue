@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { usePerPage } from '../lib/paging'
+import RowsPerPage from '../components/RowsPerPage.vue'
 import BodyKey from '../components/BodyKey.vue'
 import RunButton from '../components/RunButton.vue'
 import { reactive } from 'vue'
@@ -43,6 +45,9 @@ function submit() {
     aspects: aspectsParam(aspects.defs),
   })
 }
+
+/** Rows on a page of the tables: the setting, which also hides the pagination of a short table. */
+const perPage = usePerPage()
 </script>
 
 <template>
@@ -60,7 +65,8 @@ function submit() {
 
   <ResultPanel :data="data" :error="error" :loading="loading" :last-url="lastUrl">
     <template #default="{ data: res }">
-      <b-table :data="(res as AspectsResult).aspects" striped narrowed paginated per-page="100">
+      <b-table :data="(res as AspectsResult).aspects" striped narrowed :paginated="((res as AspectsResult).aspects).length > perPage" :per-page="perPage">
+        <template #bottom-left><RowsPerPage /></template>
         <b-table-column field="a" label="Body A" v-slot="props"><BodyKey :value="props.row.a" /></b-table-column>
         <b-table-column field="b" label="Body B" v-slot="props"><BodyKey :value="props.row.b" /></b-table-column>
         <b-table-column field="aspect" label="Aspect" v-slot="props">{{ round(props.row.aspect, 1) }}°</b-table-column>

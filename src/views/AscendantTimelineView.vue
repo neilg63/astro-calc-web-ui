@@ -1,8 +1,11 @@
 <script setup lang="ts">
+import { usePerPage } from '../lib/paging'
+import RowsPerPage from '../components/RowsPerPage.vue'
 import RunButton from '../components/RunButton.vue'
-import { reactive } from 'vue'
+import PerDaySelect from '../components/PerDaySelect.vue'
+import { computed, reactive, ref } from 'vue'
 import { useEndpoint } from '../api/useEndpoint'
-import { momentParams, useMomentForm } from '../lib/queryForms'
+import { hourStartParams, sampleIndexAt, useMomentForm } from '../lib/queryForms'
 import MomentFields from '../components/MomentFields.vue'
 import LocationFields from '../components/LocationFields.vue'
 import ResultPanel from '../components/ResultPanel.vue'
@@ -10,12 +13,15 @@ import { round } from '../lib/format'
 import DegreeValue from '../components/DegreeValue.vue'
 import PointsTable from '../components/PointsTable.vue'
 import UtcTime from '../components/UtcTime.vue'
-import { usePreferencesStore } from '../stores/preferences'
+import AscendantDial from '../components/AscendantDial.vue'
+import { currentPlace, usePreferencesStore } from '../stores/preferences'
 import type { Angles, GeoJson, Moment } from '../api/types'
 
 const moment = useMomentForm()
 const prefs = usePreferencesStore()
-const form = reactive({ days: 8, pdays: 1, pd: 24 })
+// Half-hourly: fine enough for the dial to place each sign's rising to the minute.
+const form = reactive({ days: 8, pdays: 1, pd: 48 })
+const activeTab = ref(0)
 
 interface AscendantSample {
   jd: number
@@ -34,14 +40,30 @@ interface AscendantTimelineResult {
 
 const { data, error, loading, run, lastUrl } = useEndpoint<AscendantTimelineResult>('/ascendant-timeline')
 
-/** Whether a sample is the moment itself, to within a second. */
-function isMoment(row: AscendantSample): boolean {
-  return data.value !== null && Math.abs(row.jd - data.value.date.jd) < 1 / 86_400
+/** The time asked for, as a Julian Day. The samples start at the top of its hour. */
+const reference = ref<number | null>(null)
+
+/** The sample in force at the reference time: the last at or before it. */
+const referenceRow = computed(() => {
+  const list = data.value?.ascendants ?? []
+  return list[sampleIndexAt(list.map((s) => s.jd), reference.value)] ?? null
+})
+
+/** The place named on the dial: the stored one where the result is for it, otherwise its coordinates. */
+function placeCaption(geo: GeoJson): string {
+  const named = currentPlace(prefs)?.text
+  if (named && prefs.loc.startsWith(`${geo.lat},${geo.lng}`)) return named
+  return `${Math.abs(geo.lat).toFixed(2)}°${geo.lat < 0 ? 'S' : 'N'} ${Math.abs(geo.lng).toFixed(2)}°${geo.lng < 0 ? 'W' : 'E'}`
 }
 
 function submit() {
-  run({ ...momentParams(moment), loc: prefs.loc, days: form.days, pdays: form.pdays, pd: form.pd })
+  const start = hourStartParams(moment)
+  reference.value = start.reference
+  run({ ...start.params, loc: prefs.loc, days: form.days, pdays: form.pdays, pd: form.pd })
 }
+
+/** Rows on a page of the tables: the setting, which also hides the pagination of a short table. */
+const perPage = usePerPage()
 </script>
 
 <template>
@@ -58,9 +80,7 @@ function submit() {
         <b-field label="After" label-position="on-border">
           <b-numberinput size="is-small" v-model="form.days" :min="0" step="any" :controls="false" />
         </b-field>
-        <b-field label="Samples per day" label-position="on-border">
-          <b-numberinput size="is-small" v-model="form.pd" :min="0.01" step="any" :controls="false" />
-        </b-field>
+        <PerDaySelect v-model="form.pd" :options="[24, 48, 96]" />
       </b-field>
       <RunButton :loading="loading" @click="submit" />
     </div>
@@ -71,14 +91,23 @@ function submit() {
           {{ (res as AscendantTimelineResult).ascendants.length }} samples · {{ (res as AscendantTimelineResult).pd }} per day ·
           {{ (res as AscendantTimelineResult).pdays }} days before to {{ (res as AscendantTimelineResult).days }} days after
           <UtcTime :value="(res as AscendantTimelineResult).date" />
+          <template v-if="reference !== null"> · reference time <UtcTime :value="reference" /></template>
         </p>
-        <b-table :data="(res as AscendantTimelineResult).ascendants" striped narrowed paginated per-page="100" class="jd-table" :row-class="(row: AscendantSample) => (isMoment(row) ? 'is-selected' : '')">
-          <b-table-column field="jd" label="Date-time" v-slot="props"><UtcTime :value="props.row.jd" /></b-table-column>
-          <b-table-column field="lng" label="Ascendant" v-slot="props"><DegreeValue :value="props.row.lng" /></b-table-column>
-          <b-table-column field="lng" label="Degrees °" numeric v-slot="props">{{ round(props.row.lng, 6) }}</b-table-column>
-        </b-table>
+        <b-tabs v-model="activeTab" size="is-small" :animated="false" class="rise-sets-tabs ascendant-timeline-tabs">
+          <b-tab-item label="Dial" icon="clock-outline">
+            <AscendantDial :samples="(res as AscendantTimelineResult).ascendants" :moment="reference" :caption="placeCaption((res as AscendantTimelineResult).geo)" />
+          </b-tab-item>
+          <b-tab-item label="Table" icon="table">
+            <b-table :data="(res as AscendantTimelineResult).ascendants" striped narrowed :paginated="((res as AscendantTimelineResult).ascendants).length > perPage" :per-page="perPage" class="jd-table" :row-class="(row: AscendantSample) => (row.jd === referenceRow?.jd ? 'is-selected' : '')">
+              <template #bottom-left><RowsPerPage /></template>
+              <b-table-column field="jd" label="Date-time" v-slot="props"><UtcTime :value="props.row.jd" /></b-table-column>
+              <b-table-column field="lng" label="Ascendant" v-slot="props"><DegreeValue :value="props.row.lng" /></b-table-column>
+              <b-table-column field="lng" label="Degrees °" numeric v-slot="props">{{ round(props.row.lng, 6) }}</b-table-column>
+            </b-table>
+          </b-tab-item>
+        </b-tabs>
         <div class="points-columns">
-          <PointsTable :points="(res as AscendantTimelineResult).points" title="Points at the moment" />
+          <PointsTable :points="(res as AscendantTimelineResult).points" title="Points at the top of the hour" />
         </div>
       </template>
     </ResultPanel>

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import PerspectiveSelect from '../components/PerspectiveSelect.vue'
+import RowsPerPage from '../components/RowsPerPage.vue'
 import { storeToRefs } from 'pinia'
 import { usePreferencesStore } from '../stores/preferences'
 import { useReferenceStore } from '../stores/reference'
@@ -55,6 +56,9 @@ function resetPreferences() {
               <option value="dark">Dark</option>
             </b-select>
           </b-field>
+        </div>
+        <div class="column is-half">
+          <RowsPerPage horizontal />
         </div>
         <div class="column is-full">
           <b-field class="auto-recalc-setting" horizontal label="Recalculate" message="Off: a changed form is flagged and waits for the Calculate button. On: results are fetched again about a second after the last change.">

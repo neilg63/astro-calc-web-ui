@@ -20,6 +20,8 @@ const props = defineProps<{
   nameOf: (key: string) => string
   /** False away from the Earth: longitudes are then labelled round the whole circle, not by sign. */
   terrestrial?: boolean
+  /** The reference time, as a Julian Day: where the wheel opens, and where its Reference button returns. */
+  moment?: number | null
 }>()
 
 const root = ref<HTMLElement | null>(null)
@@ -101,14 +103,23 @@ function seek(value: number) {
   position.value = value
 }
 
-// A new result starts from its first moment.
-watch(
-  () => props.bodies,
-  () => {
-    pause()
-    position.value = 0
-  },
-)
+/** Where the reference time falls in the series, as a position; null when it is outside it. */
+const reference = computed(() => {
+  const items = props.bodies[0]?.items ?? []
+  const m = props.moment
+  if (typeof m !== 'number' || items.length < 2 || m < items[0]!.jd || m > items[items.length - 1]!.jd) return null
+  let i = 0
+  while (i + 2 < items.length && items[i + 1]!.jd <= m) i++
+  return i + (m - items[i]!.jd) / (items[i + 1]!.jd - items[i]!.jd)
+})
+
+function toReference() {
+  pause()
+  position.value = reference.value ?? 0
+}
+
+// A new result opens at the reference time, or at its first moment without one.
+watch(() => props.bodies, toReference, { immediate: true })
 onBeforeUnmount(pause)
 
 interface Placed {
@@ -217,6 +228,9 @@ function title(p: Placed): string {
           <option :value="4">4×</option>
         </b-select>
       </b-field>
+      <b-tooltip v-if="reference !== null" label="Back to the reference time" position="is-bottom">
+        <b-button size="is-small" icon-left="target" aria-label="Back to the reference time" :disabled="position === reference" @click="toReference" />
+      </b-tooltip>
       <input
         class="timeline-wheel-slider"
         type="range"

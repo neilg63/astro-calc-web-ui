@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { usePerPage } from '../lib/paging'
+import RowsPerPage from '../components/RowsPerPage.vue'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useEndpoint } from '../api/useEndpoint'
 import { momentParams, rangeEndParams, useMomentForm, useRangeEndForm } from '../lib/queryForms'
@@ -82,6 +84,9 @@ function submit() {
   activeTab.value = 0
   run({ bodies: form.bodies, ...momentParams(moment), ...end, num: openEnded ? form.num + 1 : undefined, aya: form.aya })
 }
+
+/** Rows on a page of the tables: the setting, which also hides the pagination of a short table. */
+const perPage = usePerPage()
 </script>
 
 <template>
@@ -114,7 +119,8 @@ function submit() {
         </p>
         <b-tabs v-model="activeTab" size="is-small" :animated="false" class="rise-sets-tabs nakshatra-timeline-tabs">
           <b-tab-item v-for="tab in tabs" :key="tab.key" :label="withBodySymbol(tab.key, bodyName(tab.key))">
-            <b-table class="jd-table nakshatra-timeline-table" :data="tab.rows" :row-class="rowClass" striped narrowed hoverable :paginated="tab.rows.length > 100" per-page="100">
+            <b-table class="jd-table nakshatra-timeline-table" :data="tab.rows" :row-class="rowClass" striped narrowed hoverable :paginated="tab.rows.length > perPage" :per-page="perPage">
+              <template #bottom-left><RowsPerPage /></template>
               <b-table-column field="num" label="#" numeric v-slot="props">{{ props.row.num }}</b-table-column>
               <b-table-column field="name" label="Nakshatra" v-slot="props"><span class="nakshatra-name">{{ props.row.name }}</span></b-table-column>
               <b-table-column field="lord" label="Lord" v-slot="props"><BodyKey :value="props.row.lord" /></b-table-column>

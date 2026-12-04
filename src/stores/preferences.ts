@@ -92,6 +92,8 @@ export interface PreferencesState {
   defaultOrb: number
   /** Whether a page recalculates by itself, a moment after its form was last changed. */
   autoRecalc: boolean
+  /** Rows on a page of a result table; a table of no more rows shows no pagination controls. */
+  perPage: number
 }
 
 /** 2: the default perspective became topocentric. */
@@ -128,6 +130,7 @@ function defaults(): PreferencesState {
     ],
     defaultOrb: 8,
     autoRecalc: false,
+    perPage: 120,
   }
 }
 
