@@ -30,8 +30,13 @@
  *                   .time-basis (UTC / local / Julian Day selector above results that show times),
  *                   .time-basis-note (says which, with the local offset; .is-local when local),
  *                   .positions-tabs (Positions: the panes of results under the form: Positions, Extended,
- *                   Ext. with speeds, Ecliptic Band, Sky Dome and Horizon Panorama; the page is .view-positions.is-<tab>, e.g.
- *                   .is-positions, .is-extended_speeds, .is-dome),
+ *                   Ecliptic Band, Sky Dome and Horizon Panorama; the page is .view-positions.is-<tab>, e.g.
+ *                   .is-positions, .is-extended, .is-dome),
+ *                   .extended-table-wrap (holds the Extended table and, in the corner of its header,
+ *                   .extended-columns, the buttons that show its speeds and phenomena),
+ *                   .extended-table (that table: th.is-turned holds .extended-table-head, a short header at 90% size, turned 60° and
+ *                   hung from the top of the header row; th and td .is-speed, a speed beside its coordinate, in italics;
+ *                   .is-pheno, the phenomena at the right, the first of them also .is-pheno-first),
  *                   .sky-chart (a drawing of the bodies on the sky: .is-dome, .is-panorama or .is-ecliptic), .sky-chart-readout
  *                   (the values of the body pointed at), .sky-chart-drawing (.sky-chart-below, the sky under the horizon;
  *                   .sky-chart-sky; .sky-chart-grid, .is-dashed; .sky-chart-horizon, .is-ecliptic for the ecliptic itself;
@@ -60,17 +65,28 @@
  *                   tr.phase-1 to tr.phase-4 (Moon Phases rows: new moon, first quarter, full moon, last quarter;
  *                   new moon in the accent colour, full moon in bold),
  *                   tr.is-latest (the Moon Phases row for the latest phase, already past, in italics);
- *                   .moon-phase (a phase label on Moon Phases: .is-1 new to .is-4 last quarter),
+ *                   .moon-phase (a phase label on Moon Phases and Tithis: .is-1 new to .is-4 last quarter;
+ *                   .is-within on Tithis for a quarter that falls inside a tithi, with its time),
  *                   .moon-phase-icon (its symbol, in a fixed-width slot so the names line up);
  *                   .paired-views-table (Extended Positions with geocentric and topocentric values together:
  *                   two rows per body, tr.is-geoc then tr.is-topo, the second muted and closing the pair with a border),
  *                   .paired-view-label (the "Seen from" cell of such a row),
  *                   .paired-views-toggle (the checkbox that asks for the pair);
+ *                   .moon-tabs (Moon Phases and Tithis: the Moon Phases, Tithis, Karanas and Moon Cycle panes);
+ *                   .moon-cycle (the Moon Cycle animation: .moon-cycle-controls with the play button and .moon-cycle-speed,
+ *                   its value in .moon-cycle-speed-value; .moon-cycle-readout, a grid of label and value pairs;
+ *                   .moon-cycle-panes, the grid of its three charts, each a .moon-cycle-chart (.is-face the disc and
+ *                   the dial, .is-sky the sky, to their right in a wide window, .is-line the span below): .moon-cycle-dark and .moon-cycle-lit for the two parts of a Moon disc,
+ *                   .moon-cycle-illuminated, .moon-cycle-label (.is-small, .is-end), .moon-cycle-ring (.is-orbit),
+ *                   .moon-cycle-sign, .moon-cycle-to-sun, .moon-cycle-to-moon, .moon-cycle-elongation, .moon-cycle-earth,
+ *                   .moon-cycle-sun (.is-down below the horizon), .moon-cycle-ground, .moon-cycle-altitude,
+ *                   .moon-cycle-horizon, .moon-cycle-compass, .moon-cycle-trail, .moon-cycle-line (.is-played),
+ *                   .moon-cycle-handle);
  *                   .tithis-table (the Tithis listing: tr.paksha-shukla and tr.paksha-krishna for the waxing and
  *                   waning halves, tr.phase-1 to tr.phase-4 where a row begins at a Moon phase, new moon in the
  *                   accent colour and full moon in bold, tr.is-current in italics for the one in force),
  *                   .tithi-name, .tithi-paksha (cells of that table), .tithi-now (the line above it: the tithi in force),
- *                   .karanas-toggle (the checkbox that lists karanas instead);
+ *                   .karanas-toggle (no longer used: karanas have their own pane);
  *                   .span-years (the Solar System form's years slider),
  *                   .orbit-chart (the Solar System diagram, an SVG; .shows-inner, .shows-rocky, .shows-core or .shows-outer),
  *                   .orbit-body and .orbit-body-<body key> (a planet's group, which sets its colour), .orbit-guide
@@ -119,7 +135,7 @@
  *                   .ascendant-dial (the Dial tab: a 24-hour face with the signs rising round it; it shares the wheel's
  *                   .timeline-wheel-controls), .ascendant-dial-chart (the drawing: .ascendant-dial-wedge.is-even or
  *                   .is-odd, .is-active for the sign rising now; .ascendant-dial-sign, -length and -time with its
- *                   -lead line; .ascendant-dial-ring; .ascendant-dial-hour, .is-major every three, and -hour-label;
+ *                   -lead line, the -time .is-tight for a sign that rises too fast to label in its wedge; .ascendant-dial-ring; .ascendant-dial-hour, .is-major every three, and -hour-label;
  *                   .ascendant-dial-place, -clock and -ascendant at the centre; .ascendant-dial-hand and -hub;
  *                   .ascendant-dial-reference, the mark of the reference time on the face),
  *                   .ascendant-dial-legend;
@@ -1337,6 +1353,89 @@
 }
 
 /* Extended Positions, geocentric and topocentric together: two rows per body. */
+#app .extended-table-wrap {
+  position: relative;
+}
+
+/* The two buttons sit in the corner of the table's header, over Body and Longitude, whose
+   own labels are at the foot of the header row. */
+#app .extended-columns {
+  position: absolute;
+  top: 0.25rem;
+  left: 0;
+  z-index: 1;
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 0.15rem;
+  margin: 0;
+}
+
+/* On a narrow screen the table becomes cards with no header row: the buttons go above them. */
+@media (max-width: 768px) {
+  #app .extended-columns {
+    position: static;
+    margin-bottom: 0.5rem;
+  }
+}
+
+/* Small enough for the pair to end before the first slanted label begins. */
+#app .extended-columns .button {
+  height: 1.9em;
+  margin: 0;
+  padding: 0 0.4em;
+  font-size: 0.65rem;
+}
+
+#app .extended-columns .button .icon:first-child {
+  margin-inline-end: 0.1em;
+}
+
+#app .extended-table th.is-speed,
+#app .extended-table td.is-speed {
+  font-style: italic;
+}
+
+/* The numeric headers are turned 60° and centred over their columns, so that a long name
+   does not widen a column of short numbers. */
+#app .extended-table thead th {
+  vertical-align: bottom;
+}
+
+#app .extended-table .table {
+  font-size: 0.875em;
+}
+
+#app .extended-table td,
+#app .extended-table th {
+  padding: 0.25em;
+  white-space: nowrap;
+}
+
+#app .extended-table th.is-turned .th-wrap {
+  position: relative;
+  display: block;
+  width: auto;
+  height: 5.5em;
+}
+
+/* Each label starts at the top of the header and runs down to the right, so that all of
+   them begin on one line. It is placed a little left of centre, since it leans right. */
+#app .extended-table th.is-turned .extended-table-head {
+  position: absolute;
+  top: 0.5em;
+  left: calc(50% - 0.5em);
+  transform-origin: 0 0;
+  transform: rotate(60deg);
+  font-size: 0.9em;
+  text-align: left;
+  white-space: nowrap;
+}
+
+#app .extended-table th.is-pheno-first,
+#app .extended-table td.is-pheno-first {
+  border-left: 1px solid var(--bulma-border);
+}
+
 #app .paired-views-table tr.is-geoc td {
   border-bottom-width: 0;
   padding-bottom: 0.1em;
@@ -1748,6 +1847,10 @@
 #app .ascendant-dial-chart .ascendant-dial-place,
 #app .ascendant-dial-chart .ascendant-dial-ascendant {
   fill-opacity: 0.7;
+}
+
+#app .ascendant-dial-chart .ascendant-dial-time.is-tight {
+  font-size: 10px;
 }
 
 #app .ascendant-dial-chart .ascendant-dial-clock {
@@ -2165,4 +2268,221 @@ html.has-maximised-view {
 
 #app .rows-per-page-custom {
   max-width: 6rem;
+}
+
+/* Tithis: a quarter that falls inside a tithi, with its time. */
+#app .moon-phase.is-within {
+  color: var(--acw-text-muted);
+}
+
+/* ---- Moon Cycle: the animation pane of Moon Phases and Tithis ---- */
+
+#app .moon-cycle {
+  container-type: inline-size;
+}
+
+/* Stacked: the disc and the dial, the sky, then the line of the span. */
+#app .moon-cycle-panes {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  max-width: 760px;
+}
+
+/* In a wide window the sky stands to the right of the disc and the dial, the line below both. */
+@container (min-width: 1080px) {
+  #app .moon-cycle-panes {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: center;
+    column-gap: 1.5em;
+    max-width: 1560px;
+  }
+
+  #app .moon-cycle-chart.is-line {
+    grid-column: 1 / -1;
+    justify-self: center;
+    max-width: 900px;
+  }
+}
+
+#app .moon-cycle-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75em;
+  font-size: 0.85em;
+  color: var(--acw-text-muted);
+}
+
+#app .moon-cycle-speed {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+}
+
+#app .moon-cycle-speed input {
+  width: 9em;
+  accent-color: var(--acw-accent);
+}
+
+#app .moon-cycle-speed-value {
+  min-width: 5.5em;
+  color: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+#app .moon-cycle-readout {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11.5em, 1fr));
+  gap: 0.15em 1em;
+  margin: 0.5em 0;
+  font-size: 0.85em;
+  font-variant-numeric: tabular-nums;
+}
+
+#app .moon-cycle-readout div {
+  display: flex;
+  gap: 0.4em;
+  white-space: nowrap;
+}
+
+#app .moon-cycle-readout dt {
+  color: var(--acw-text-muted);
+}
+
+#app .moon-cycle-readout dd {
+  margin: 0;
+}
+
+#app .moon-cycle-chart {
+  display: block;
+  width: 100%;
+  user-select: none;
+}
+
+#app .moon-cycle-chart.is-line {
+  touch-action: none;
+}
+
+#app .moon-cycle-chart text {
+  text-anchor: middle;
+  dominant-baseline: central;
+  fill: currentColor;
+  font-size: 12px;
+}
+
+#app .moon-cycle-chart .moon-cycle-label {
+  fill: var(--acw-text-muted);
+}
+
+#app .moon-cycle-chart .moon-cycle-label.is-small {
+  font-size: 11px;
+}
+
+#app .moon-cycle-chart .moon-cycle-label.is-end {
+  text-anchor: end;
+}
+
+#app .moon-cycle-chart .moon-cycle-illuminated {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+#app .moon-cycle-chart .moon-cycle-sign {
+  font-size: 14px;
+}
+
+#app .moon-cycle-chart .moon-cycle-compass {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+#app .moon-cycle-dark {
+  fill: #444441;
+  stroke: var(--acw-border);
+  stroke-width: 0.6;
+}
+
+#app .moon-cycle-lit {
+  fill: #f1efe8;
+}
+
+#app .moon-cycle-ring {
+  fill: none;
+  stroke: var(--acw-border);
+  stroke-width: 0.8;
+}
+
+#app .moon-cycle-ring.is-orbit {
+  stroke-dasharray: 3 3;
+}
+
+#app .moon-cycle-to-sun {
+  stroke: #ef9f27;
+  stroke-width: 1;
+  stroke-dasharray: 4 3;
+}
+
+#app .moon-cycle-to-moon {
+  stroke: var(--acw-text-muted);
+  stroke-width: 0.8;
+}
+
+#app .moon-cycle-elongation {
+  fill: none;
+  stroke: #d85a30;
+  stroke-width: 1.5;
+}
+
+#app .moon-cycle-earth {
+  fill: #378add;
+}
+
+#app .moon-cycle-sun {
+  fill: #ef9f27;
+}
+
+#app .moon-cycle-sun.is-down {
+  opacity: 0.45;
+}
+
+#app .moon-cycle-ground {
+  fill: rgba(136, 135, 128, 0.14);
+}
+
+#app .moon-cycle-altitude {
+  stroke: var(--acw-border);
+  stroke-width: 0.5;
+  stroke-dasharray: 2 3;
+}
+
+#app .moon-cycle-horizon {
+  stroke: var(--acw-text-muted);
+  stroke-width: 1.3;
+}
+
+#app .moon-cycle-trail {
+  stroke: #d85a30;
+  stroke-width: 1.5;
+}
+
+#app .moon-cycle-line {
+  stroke: var(--acw-border);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+#app .moon-cycle-line.is-played {
+  stroke: #d85a30;
+}
+
+#app .moon-cycle-handle {
+  fill: #d85a30;
+  stroke: var(--acw-bg);
+  stroke-width: 2;
+  cursor: grab;
+}
+
+#app .moon-cycle-handle:focus-visible {
+  outline: 2px solid var(--acw-accent);
+  outline-offset: 2px;
 }

@@ -7,7 +7,7 @@ import { usePreferencesStore } from '../stores/preferences'
 import { ayanamshaApplies, momentParams, useAyanamshaChoice, useAyanamshaKey, useMomentForm, useViewForm, viewParams } from '../lib/queryForms'
 import { perspective, positionBodies } from '../lib/perspectives'
 import { ayanamshaLabel } from '../lib/zodiac'
-import { coordColumns, round } from '../lib/format'
+import { coordColumns, formatPercent, round } from '../lib/format'
 import AyanamshaFields from '../components/AyanamshaFields.vue'
 import AyanamshaList from '../components/AyanamshaList.vue'
 import AyanamshaSelect from '../components/AyanamshaSelect.vue'
@@ -21,34 +21,32 @@ import RunButton from '../components/RunButton.vue'
 import ViewFields from '../components/ViewFields.vue'
 import SkyChart from '../components/SkyChart.vue'
 import { isTerrestrial } from '../lib/perspectives'
-import type { Angles, AyanamshaValue, BodyPosition, ExtendedBodyPosition, GeoJson } from '../api/types'
+import type { Angles, AyanamshaValue, BodyPosition, ExtendedBodyPosition, GeoJson, PhenoEntry } from '../api/types'
 
 /**
  * Several bodies at one moment, in two depths, each its own endpoint: positions in one
  * coordinate system (the default tab), and extended positions in all three systems. The
- * extended positions have two table tabs, without and with the speeds, and three drawings:
- * the ecliptic band, the whole-sky dome and the horizon panorama. One form serves every tab:
+ * extended positions have one table tab, whose header buttons show or hide the speeds and
+ * the phenomena of each body, and three drawings: the ecliptic band, the whole-sky dome and
+ * the horizon panorama. One form serves every tab:
  * the bodies, the moment, the perspective and the place. Each tab is a pane holding its own
  * results. Choosing a tab sends its query, unless the answer to that very query is already
  * kept: see `RunMode` in `useEndpoint`.
  */
-type Mode = 'positions' | 'extended' | 'extended_speeds' | 'ecliptic_band' | 'dome' | 'panorama'
+type Mode = 'positions' | 'extended' | 'ecliptic_band' | 'dome' | 'panorama'
 
 const TABS: { mode: Mode; label: string; icon: string; blurb: string }[] = [
   { mode: 'positions', label: 'Positions', icon: 'map-marker-multiple', blurb: "Several bodies at one moment, in one coordinate system. From a place on the Earth's surface the ascendant leads the list." },
-  { mode: 'extended', label: 'Extended', icon: 'table-large', blurb: 'Ecliptic, equatorial and horizontal coordinates together. On the Earth this needs a place; from other centres there is no horizon.' },
-  { mode: 'extended_speeds', label: 'Ext. with speeds', icon: 'speedometer', blurb: 'Ecliptic, equatorial and horizontal coordinates, each with its daily speed. On the Earth this needs a place; from other centres there is no horizon.' },
+  { mode: 'extended', label: 'Extended', icon: 'table-large', blurb: 'Ecliptic, equatorial and horizontal coordinates together, with their daily speeds and the phenomena of each body on request. On the Earth this needs a place; from other centres there is no horizon.' },
   { mode: 'ecliptic_band', label: 'Ecliptic Band', icon: 'chart-scatter-plot', blurb: 'The bodies along the zodiac, ecliptic longitude against latitude, from the extended positions.' },
   { mode: 'dome', label: 'Sky Dome', icon: 'weather-night', blurb: 'The bodies on the whole sky, by azimuth and altitude, from the extended positions. This needs a place on the Earth.' },
   { mode: 'panorama', label: 'Horizon Panorama', icon: 'image-filter-hdr', blurb: 'The bodies round the horizon, azimuth against altitude, from the extended positions. This needs a place on the Earth.' },
 ]
-/** The two table panes of extended positions: the same query, shown without and with the speeds. */
-const EXTENDED_TABS = TABS.slice(1, 3)
 /** The three drawings of the same query. */
 const CHART_TABS: { mode: Mode; label: string; icon: string; view: 'dome' | 'panorama' | 'ecliptic' }[] = [
-  { ...TABS[3]!, view: 'ecliptic' },
-  { ...TABS[4]!, view: 'dome' },
-  { ...TABS[5]!, view: 'panorama' },
+  { ...TABS[2]!, view: 'ecliptic' },
+  { ...TABS[3]!, view: 'dome' },
+  { ...TABS[4]!, view: 'panorama' },
 ]
 
 const route = useRoute()
@@ -58,7 +56,8 @@ const reference = useReferenceStore()
 
 /** The tab in force is in the address (`?tab=dome`), so that each can be linked to. */
 const activeTab = computed({
-  get: () => Math.max(TABS.findIndex((t) => t.mode === route.query.tab), 0),
+  // `extended_speeds` was a tab of its own before the speeds became a button of Extended.
+  get: () => Math.max(TABS.findIndex((t) => t.mode === (route.query.tab === 'extended_speeds' ? 'extended' : route.query.tab)), 0),
   set: (index: number) => {
     const mode = TABS[index]?.mode ?? 'positions'
     router.replace({ query: { ...route.query, tab: mode === 'positions' ? undefined : mode } })
@@ -113,6 +112,8 @@ interface PairedBody {
 /** A table row: a body, or one of its two views in a paired result. */
 interface ExtendedRow extends ExtendedBodyPosition {
   view?: 'geoc' | 'topo'
+  /** The body's phenomena, where they were asked for and it has any. */
+  pheno?: Omit<PhenoEntry, 'key'> & { tilt?: number }
 }
 
 const VIEW_LABELS = { geoc: 'Geocentric', topo: 'Topocentric' }
@@ -157,6 +158,82 @@ function extendedRowClass(row: ExtendedRow): string {
 /** Whether the result has azimuth and altitude: not so from a centre away from the Earth. */
 const hasHorizon = computed(() => extendedRows.value.some((row) => row.azi !== null && row.azi !== undefined))
 
+/**
+ * The columns of the Extended table that its header buttons show: both start hidden. The
+ * query always asks for everything, so the buttons change only what is on screen.
+ */
+const showSpeeds = ref(route.query.tab === 'extended_speeds')
+const showPheno = ref(false)
+/** Whether the result on screen carries phenomena for any body. */
+const hasPheno = computed(() => extendedRows.value.some((row) => row.pheno))
+/** A numeric column of the Extended table. Its header is short and turned; `title` is the full name. */
+interface ExtendedColumn {
+  field: string
+  label: string
+  title: string
+  /** `is-speed` for a speed, `is-pheno` for a phenomenon; the first of those is also `is-pheno-first`. */
+  kind: string
+  shown: boolean
+  text: (row: ExtendedRow) => string | number
+  /** The value as the API gave it, for the cell's tooltip where the cell shows it rounded. */
+  full: (row: ExtendedRow) => number | null | undefined
+}
+
+/** A cell's tooltip: the unrounded value, where rounding has shortened what the cell shows. */
+function fullValue(column: ExtendedColumn, row: ExtendedRow): string | undefined {
+  const value = column.full(row)
+  return typeof value === 'number' && String(value) !== String(column.text(row)) ? String(value) : undefined
+}
+
+/** The numeric columns after the longitude: each coordinate with its speed, then the phenomena. */
+const extendedColumns = computed<ExtendedColumn[]>(() => {
+  const speeds = showSpeeds.value
+  const horizon = hasHorizon.value
+  const pheno = showPheno.value && hasPheno.value
+  const value = (field: keyof ExtendedBodyPosition, title: string, label: string, shown = true, places?: number): ExtendedColumn => ({
+    field,
+    label,
+    title,
+    kind: field.endsWith('_speed') ? 'is-speed' : '',
+    shown: shown && (!field.endsWith('_speed') || speeds),
+    text: (row) => round(row[field] as number | null, places),
+    full: (row) => row[field] as number | null,
+  })
+  type Pheno = NonNullable<ExtendedRow['pheno']>
+  const phenomenon = (field: keyof Pheno, title: string, label: string, text: (p: Pheno) => string | number | null | undefined, first = false): ExtendedColumn => ({
+    field: `pheno.${field}`,
+    label,
+    title,
+    kind: first ? 'is-pheno is-pheno-first' : 'is-pheno',
+    shown: pheno,
+    text: (row) => (row.pheno ? (text(row.pheno) ?? '—') : '—'),
+    // The diameter is shown in arcseconds, so its full value is given in them too.
+    full: (row) => (field === 'diameter' && row.pheno ? row.pheno.diameter * 3600 : row.pheno?.[field]),
+  })
+  const number = (v: number | null | undefined, places?: number) => (typeof v === 'number' ? round(v, places) : null)
+  return [
+    value('lng_speed', 'Speed in ecliptic longitude, degrees per day', 'Lng. speed'),
+    value('lat', 'Ecliptic latitude', 'Latitude'),
+    value('lat_speed', 'Speed in ecliptic latitude, degrees per day', 'Lat. speed'),
+    value('ras', 'Right ascension, in degrees', 'Right asc.'),
+    value('ras_speed', 'Speed in right ascension, degrees per day', 'RA speed'),
+    value('dcl', 'Declination', 'Declination'),
+    value('dcl_speed', 'Speed in declination, degrees per day', 'Decl speed'),
+    value('azi', 'Azimuth', 'Azimuth', horizon),
+    value('azi_speed', 'Speed in azimuth, degrees per day', 'Azi. speed', horizon),
+    value('alt', 'Altitude above the horizon', 'Altitude', horizon),
+    value('alt_speed', 'Speed in altitude, degrees per day', 'Alt. speed', horizon),
+    value('dist', 'Distance, in astronomical units', 'Distance'),
+    value('dist_speed', 'Speed in distance, astronomical units per day', 'Dist speed'),
+    phenomenon('phase_angle', 'Phase angle: the angle between the Sun and the observer, seen from the body', 'Phase angle', (p) => number(p.phase_angle), true),
+    phenomenon('illuminated', 'Illuminated fraction of the disc', 'Illuminated', (p) => formatPercent(p.illuminated, 1)),
+    phenomenon('elongation', 'Elongation: angular distance from the Sun', 'Elongation', (p) => number(p.elongation)),
+    phenomenon('diameter', 'Apparent diameter of the disc, in arcseconds', 'Diam. (″)', (p) => number(p.diameter * 3600, 2)),
+    phenomenon('magnitude', 'Apparent visual magnitude', 'Magnitude', (p) => number(p.magnitude, 2)),
+    phenomenon('tilt', "Axial tilt to the body's orbit round its parent, in degrees", 'Axial tilt', (p) => number(p.tilt, 2)),
+  ]
+})
+
 /** The button that sends the query, so that choosing a tab can press it. */
 const runButton = ref<InstanceType<typeof RunButton> | null>(null)
 // Choosing a tab shows the kept answer to its query, or asks where there is none. After the
@@ -175,6 +252,8 @@ function submit() {
       loc: onEarth.value ? prefs.loc : undefined,
       aya: ayaKey.value,
       sid: ayaKey.value ? 1 : undefined,
+      // Every answer carries the speeds and the phenomena: the buttons only show or hide them.
+      pheno: 1,
     })
   } else {
     positions.run({
@@ -227,7 +306,7 @@ function submit() {
       </template>
     </ResultPanel>
       </b-tab-item>
-      <b-tab-item v-for="tab in EXTENDED_TABS" :key="tab.mode" :label="tab.label" :icon="tab.icon">
+      <b-tab-item :label="TABS[1]!.label" :icon="TABS[1]!.icon">
     <ResultPanel :data="extended.data.value" :error="extended.error.value" :loading="extended.loading.value" :last-url="extended.lastUrl.value">
       <template #default="{ data: res }">
         <p class="result-summary">
@@ -236,27 +315,46 @@ function submit() {
             sidereal longitude ({{ ayanamshaLabel((res as ExtendedResult).ayanamshas[0].name) }}, {{ round((res as ExtendedResult).ayanamshas[0].value, 4) }}°)
           </template>
           <template v-else>tropical longitude</template>
-          · angles in degrees, <template v-if="tab.mode === 'extended_speeds'">speeds in °/day, </template>distance in AU
+          · angles in degrees, <template v-if="showSpeeds">speeds in °/day, </template>distance in AU
         </p>
         <PointsList v-if="(res as ExtendedResult).points" :points="(res as ExtendedResult).points!" :ayanamsha="(res as ExtendedResult).ayanamshas[0]" />
-        <b-table :class="{ 'paired-views-table': isPaired }" :data="extendedRows" :striped="!isPaired" :row-class="extendedRowClass" narrowed scrollable>
+        <div class="extended-table-wrap">
+          <div class="extended-columns buttons are-small">
+            <b-button size="is-small" icon-left="speedometer" :type="showSpeeds ? 'is-primary' : undefined" :aria-pressed="showSpeeds" title="The daily speed of each coordinate, beside it" @click="showSpeeds = !showSpeeds">Speeds</b-button>
+            <b-button
+              size="is-small"
+              icon-left="moon-waning-crescent"
+              :type="showPheno ? 'is-primary' : undefined"
+              :aria-pressed="showPheno"
+              :disabled="!hasPheno"
+              :title="hasPheno ? 'Phase, elongation, apparent size, magnitude and axial tilt of each body' : 'Phenomena are given for an observer on the Earth'"
+              @click="showPheno = !showPheno"
+            >
+              Phenomena
+            </b-button>
+          </div>
+        <b-table class="extended-table" :class="{ 'paired-views-table': isPaired }" :data="extendedRows" :striped="!isPaired" :row-class="extendedRowClass" narrowed scrollable>
           <b-table-column field="key" label="Body" v-slot="props"><BodyKey v-if="props.row.view !== 'topo'" :value="props.row.key" /></b-table-column>
           <b-table-column field="view" label="Seen from" :visible="isPaired" v-slot="props"><span class="paired-view-label">{{ VIEW_LABELS[props.row.view as 'geoc' | 'topo'] }}</span></b-table-column>
-          <b-table-column field="lng" label="Longitude" v-slot="props"><DegreeValue :value="props.row.lng" /></b-table-column>
-          <b-table-column field="lat" label="Latitude" numeric v-slot="props">{{ round(props.row.lat) }}</b-table-column>
-          <b-table-column field="ras" label="Right asc." numeric v-slot="props">{{ round(props.row.ras) }}</b-table-column>
-          <b-table-column field="dcl" label="Declination" numeric v-slot="props">{{ round(props.row.dcl) }}</b-table-column>
-          <b-table-column field="azi" label="Azimuth" numeric :visible="hasHorizon" v-slot="props">{{ round(props.row.azi) }}</b-table-column>
-          <b-table-column field="alt" label="Altitude" numeric :visible="hasHorizon" v-slot="props">{{ round(props.row.alt) }}</b-table-column>
-          <b-table-column field="lng_speed" label="Lng speed" numeric :visible="tab.mode === 'extended_speeds'" v-slot="props">{{ round(props.row.lng_speed) }}</b-table-column>
-          <b-table-column field="lat_speed" label="Lat speed" numeric :visible="tab.mode === 'extended_speeds'" v-slot="props">{{ round(props.row.lat_speed) }}</b-table-column>
-          <b-table-column field="ras_speed" label="RA speed" numeric :visible="tab.mode === 'extended_speeds'" v-slot="props">{{ round(props.row.ras_speed) }}</b-table-column>
-          <b-table-column field="dcl_speed" label="Decl speed" numeric :visible="tab.mode === 'extended_speeds'" v-slot="props">{{ round(props.row.dcl_speed) }}</b-table-column>
-          <b-table-column field="azi_speed" label="Azi speed" numeric :visible="tab.mode === 'extended_speeds' && hasHorizon" v-slot="props">{{ round(props.row.azi_speed) }}</b-table-column>
-          <b-table-column field="alt_speed" label="Alt speed" numeric :visible="tab.mode === 'extended_speeds' && hasHorizon" v-slot="props">{{ round(props.row.alt_speed) }}</b-table-column>
-          <b-table-column field="dist" label="Distance" numeric v-slot="props">{{ round(props.row.dist, 6) }}</b-table-column>
-          <b-table-column field="dist_speed" label="Dist speed" numeric :visible="tab.mode === 'extended_speeds'" v-slot="props">{{ round(props.row.dist_speed, 6) }}</b-table-column>
+          <b-table-column field="lng" label="Longitude">
+            <template #header><span title="Ecliptic longitude, by sign">Longitude</span></template>
+            <template #default="props"><DegreeValue :value="props.row.lng" /></template>
+          </b-table-column>
+          <b-table-column
+            v-for="column in extendedColumns"
+            :key="column.field"
+            :field="column.field"
+            :label="column.label"
+            numeric
+            :cell-class="column.kind"
+            :header-class="`is-turned ${column.kind}`"
+            :visible="column.shown"
+          >
+            <template #header><span class="extended-table-head" :title="column.title">{{ column.label }}</span></template>
+            <template #default="props"><span :title="fullValue(column, props.row)">{{ column.text(props.row) }}</span></template>
+          </b-table-column>
         </b-table>
+        </div>
       </template>
     </ResultPanel>
       </b-tab-item>

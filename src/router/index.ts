@@ -27,8 +27,11 @@ const routes = [
   { path: '/transposed-positions', name: 'transposed-positions', component: () => import('../views/TransposedPositionsView.vue'), meta: { label: 'Transposed Positions' } },
   { path: '/transposed-transits', name: 'transposed-transits', component: () => import('../views/TransposedTransitsView.vue'), meta: { label: 'Transposed Transits' } },
   { path: '/stations', name: 'stations', component: () => import('../views/StationsView.vue'), meta: { label: 'Stations' } },
-  { path: '/moon-phases', name: 'moon-phases', component: () => import('../views/MoonPhasesView.vue'), meta: { label: 'Moon Phases' } },
-  { path: '/tithis', name: 'tithis', component: () => import('../views/TithisView.vue'), meta: { label: 'Tithis' } },
+  { path: '/moon-phases', name: 'moon-phases', component: () => import('../views/MoonPhasesView.vue'), meta: { label: 'Moon Phases and Tithis' } },
+  // Tithis, karanas and the animation of the cycle are tabs of the Moon Phases page.
+  { path: '/tithis', redirect: { path: '/moon-phases', query: { tab: 'tithis' } } },
+  { path: '/karanas', redirect: { path: '/moon-phases', query: { tab: 'karanas' } } },
+  { path: '/moon-cycle', redirect: { path: '/moon-phases', query: { tab: 'cycle' } } },
   { path: '/nakshatra', redirect: '/nakshatras' },
   { path: '/nakshatras', name: 'nakshatras', component: () => import('../views/NakshatrasView.vue'), meta: { label: 'Nakshatras' } },
   { path: '/nakshatra-progress', redirect: '/nakshatra-timeline' },

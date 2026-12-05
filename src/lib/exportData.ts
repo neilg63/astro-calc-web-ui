@@ -1,4 +1,5 @@
 import type { BulkChart } from '../api/types'
+import { julToIsoDateTime } from './julian-date'
 
 /**
  * Bulk chart results as files and clipboard text, for working on elsewhere. Everything here
@@ -45,7 +46,8 @@ function shared(charts: BulkChart[]): { headers: string[]; of: (chart: BulkChart
     const tags = (chart.tags && typeof chart.tags === 'object' ? chart.tags : {}) as Record<string, unknown>
     return [
       chart.ref,
-      chart.date.utc ?? '',
+      // As the API used to write it: UTC, marked with a Z.
+      julToIsoDateTime(chart.date.jd) ? `${julToIsoDateTime(chart.date.jd)}Z` : '',
       chart.date.jd,
       ...(hasOffset ? [chart.tzo ?? 0] : []),
       chart.geo.lat,

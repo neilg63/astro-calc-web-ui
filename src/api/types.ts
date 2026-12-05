@@ -1,7 +1,11 @@
+/**
+ * A date of a response. The API gives the Julian Day alone unless asked for another form
+ * (`df`); older versions gave the UTC date-time and the Unix time beside it.
+ */
 export interface Moment {
   jd: number
-  utc: string | null
-  unix: number | null
+  utc?: string | null
+  unix?: number | null
 }
 
 export interface GeoJson {
@@ -85,8 +89,6 @@ export interface Angles {
 
 export interface StationEntry {
   jd: number
-  utc: string | null
-  unix: number | null
   type: string
   speed: number
 }
@@ -111,9 +113,16 @@ export interface DayTransitsForBody {
   max_alt: number
 }
 
-export interface MoonPhaseEntry extends Moment {
-  num: number
-  phase: string
+/** A phase of `/moon-phases`: when it falls, which it is and where the Moon is then. */
+export interface MoonPhaseEntry {
+  /** The moment, as a Julian Day (UT). */
+  jd: number
+  /** 1 new moon, 2 first quarter, 3 full moon, 4 last quarter. */
+  phase: number
+  /** The same, under the key older versions of the API used. */
+  num?: number
+  /** The Moon's ecliptic longitude at that moment. Absent from older versions of the API. */
+  lng?: number
 }
 
 /** A tithi of `/tithis`: 1 to 30 from the new moon. */
@@ -123,8 +132,13 @@ export interface TithiInfo {
   /** The day within the paksha, 1 to 15. */
   day: number
   name: string
-  /** The phase it begins at: `New` for the 1st, `Full` for the 16th. */
-  phase: string | null
+  /**
+   * The phase in force as it begins, 1 (from the new moon) to 4 (from the last quarter).
+   * Versions of the API without `phase_offset` gave it only where one begins, null elsewhere.
+   */
+  phase: number | string | null
+  /** How many karanas into that phase it begins, 0 to 14: 0 for the 1st and the 16th. */
+  phase_offset?: number
 }
 
 /** A karana of `/tithis`: 1 to 60 from the new moon, half a tithi. */
@@ -133,13 +147,19 @@ export interface KaranaInfo {
   name: string
   tithi: number
   half: 1 | 2
-  /** The phase it begins at, if any of the four. */
-  phase: string | null
+  /** The phase in force as it begins, 1 to 4; null in versions of the API without `phase_offset` unless one begins then. */
+  phase: number | string | null
+  /** How many karanas into that phase it begins, 0 to 14: 0 for the 1st, 16th, 31st and 46th. */
+  phase_offset?: number
 }
 
 /** A tithi or a karana with the moment it begins. */
-export type TithiEntry = Moment & TithiInfo
-export type KaranaEntry = Moment & KaranaInfo
+/** The Moon's ecliptic longitude as a tithi or karana begins. Absent from older versions of the API. */
+interface MoonAtStart {
+  lng?: number
+}
+export type TithiEntry = Moment & TithiInfo & MoonAtStart
+export type KaranaEntry = Moment & KaranaInfo & MoonAtStart
 
 /** A body of `/nakshatra`: where its sidereal longitude falls among the 27 nakshatras. */
 export interface NakshatraEntry {

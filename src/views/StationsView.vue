@@ -54,7 +54,8 @@ const listing = reactive({
 /** The page's moment as a Julian Day. */
 function momentJd(): number {
   const jd = moment.mode === 'jd' ? moment.jd : moment.mode === 'dt' ? dateTimeStringToJul(moment.dt) : null
-  return jd !== null && Number.isFinite(jd) ? jd : currentJulianDay()
+  // "Now" is taken to the minute, so that the same query is not sent twice within one.
+  return jd !== null && Number.isFinite(jd) ? jd : Math.floor(currentJulianDay() * 1440) / 1440
 }
 
 const isNumber = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)

@@ -10,13 +10,14 @@ export interface RunOptions {
 }
 
 /**
- * How a query is answered. Every answer to a GET is kept under the query's full address
- * (the API base, the path and every parameter), so a page can show again what it showed
- * before for the same criteria.
+ * How a query is answered. Every answer is kept under a key that names the endpoint and the
+ * parameters of the query (the API base, the path, every parameter in alphabetical order
+ * and, for a POST, its body), and the API is asked only when nothing is kept under that key:
+ * the same question has the same answer. The answer to a query that names no moment is for
+ * "now", and is kept for a minute.
  *
- * - `fresh`: ask the API, whatever is kept. The Calculate button.
- * - `kept`: show the kept answer to this very query, and ask only if there is none. Moving
- *   between the tabs of a page.
+ * - `fresh`: show the kept answer to this very query, or ask the API. The Calculate button.
+ * - `kept`: the same. Moving between the tabs of a page.
  * - `preload`: show the kept answer; failing that, ask again if this very query was answered
  *   earlier in the browser tab's session, as after a reload of the page; otherwise do
  *   nothing. A page opening.
@@ -45,9 +46,26 @@ export function withRunMode(mode: RunMode, send: () => void): boolean {
   return answered
 }
 
-/** Answers kept, by full address, oldest first. They last until the page is reloaded. */
+/** Answers kept, by key, oldest first. They last until the page is reloaded. */
 const kept = new Map<string, { data: unknown; at: number }>()
-const KEPT_MAX = 30
+const KEPT_MAX = 60
+/** The longest body of a POST, in characters of JSON, whose answer is kept. */
+const KEPT_BODY_MAX = 200_000
+
+/** The key an answer is kept under: the address with its parameters in order, then the body of a POST. */
+function keyOf(base: string, path: string, query: Record<string, string>, body: unknown): string | null {
+  const params = new URLSearchParams(Object.entries(query).sort(([a], [b]) => a.localeCompare(b))).toString()
+  if (body === undefined) return `${base}${path}?${params}`
+  // An uploaded file has no text to tell it from another: its answer is not kept.
+  if (typeof FormData === 'function' && body instanceof FormData) return null
+  let text: string | undefined
+  try {
+    text = JSON.stringify(body)
+  } catch {
+    // A body that is not plain data has no key.
+  }
+  return text === undefined || text.length > KEPT_BODY_MAX ? null : `POST ${base}${path}?${params}\n${text}`
+}
 /** How long the answer to a query that names no moment is kept: it is for "now", which moves on. */
 const NOW_MAX_AGE_MS = 60_000
 
@@ -92,25 +110,28 @@ export function useEndpoint<T = unknown>(path: string) {
     const target = options.path ?? path
     const url = `${prefs.apiBase}${target}?${new URLSearchParams(query).toString()}`
     const mode = runMode
+    const key = keyOf(prefs.apiBase, target, query, options.body)
+    // A page that opens asks again only for a GET it showed before.
     const keepable = options.body === undefined
-    if (mode !== 'fresh') {
-      if (keepable) {
-        const hit = kept.get(url)
-        const maxAge = 'dt' in query || 'jd' in query ? Infinity : NOW_MAX_AGE_MS
-        if (hit && Date.now() - hit.at <= maxAge) {
-          // Whatever is in flight would overwrite this answer when it lands.
-          pending?.abort()
-          pending = undefined
-          loading.value = false
-          error.value = null
-          data.value = hit.data as T
-          lastUrl.value = url
-          answered = true
-          return
-        }
+    if (key !== null) {
+      const hit = kept.get(key)
+      const maxAge = options.body !== undefined || 'dt' in query || 'jd' in query ? Infinity : NOW_MAX_AGE_MS
+      if (hit && Date.now() - hit.at <= maxAge) {
+        // Whatever is in flight would overwrite this answer when it lands.
+        pending?.abort()
+        pending = undefined
+        loading.value = false
+        error.value = null
+        data.value = hit.data as T
+        lastUrl.value = url
+        // Lately used answers are the last to be dropped.
+        kept.delete(key)
+        kept.set(key, hit)
+        answered = true
+        return
       }
-      if (mode === 'preload' && (!keepable || !askedBefore().includes(url))) return
     }
+    if (mode === 'preload' && (!keepable || !askedBefore().includes(url))) return
     answered = true
     pending?.abort()
     const request = new AbortController()
@@ -126,12 +147,12 @@ export function useEndpoint<T = unknown>(path: string) {
       if (pending !== request) return
       data.value = res.data as T
       lastUrl.value = url
-      if (keepable) {
-        kept.delete(url)
-        kept.set(url, { data: res.data, at: Date.now() })
+      if (key !== null) {
+        kept.delete(key)
+        kept.set(key, { data: res.data, at: Date.now() })
         if (kept.size > KEPT_MAX) kept.delete(kept.keys().next().value as string)
-        rememberAsked(url)
       }
+      if (keepable) rememberAsked(url)
     } catch (err) {
       // A cancelled request was replaced by a newer one, which owns the state from here.
       if (pending !== request) return

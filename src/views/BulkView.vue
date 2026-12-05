@@ -78,7 +78,7 @@ interface BulkResult {
   bodies?: string[]
   bodies2?: string[]
   targets?: AspectTarget[]
-  progressed?: { date: { jd: number; utc: string | null; unix: number | null }; a: string; b: string }
+  progressed?: { date: { jd: number }; a: string; b: string }
   source?: BulkLabel
   charts?: BulkChart[]
   matches?: BulkMatch[]

@@ -8,8 +8,12 @@ import FullscreenToggle from './FullscreenToggle.vue'
 
 /**
  * A 24-hour dial of the ascendant: one day round the face, midnight at the top, with a wedge
- * for each sign as wide as the time it spends rising. A hand sweeps through the series, and
- * the wedges are redrawn for each day it enters.
+ * for each sign as wide as the time it spends rising. The day runs anticlockwise, so that the
+ * signs follow one another the way they do in a horoscope. A hand sweeps through the series,
+ * and the wedges are redrawn for each day it enters.
+ *
+ * Signs that rise quickly (at high latitudes some take only minutes) have wedges too thin to
+ * write in: their labels are set smaller and moved outwards until none overlaps another.
  *
  * The clock is local time at the stored location's offset when times are shown that way, and
  * UTC otherwise.
@@ -38,8 +42,16 @@ const MINUTES = 1440
 const SPEEDS = [96, 48, 24, 12, 6]
 /** The widest step between samples from which the signs' rising times can still be found. */
 const MAX_STEP = 2 / 24 + 1e-6
-/** A wedge narrower than this many minutes has no room for its symbol or its length. */
+/** A wedge narrower than this many minutes has no room for a full-size symbol or its length. */
 const MIN_LABELLED = 18
+/** Pixels along the middle of a wedge for each minute it is wide. */
+const ARC_PER_MINUTE = ((2 * Math.PI) / MINUTES) * ((R_FACE + R_WEDGE) / 2)
+/** Text sizes of the outer labels: of a roomy wedge and of a thin one. */
+const LABEL_SIZE = 12
+const TIGHT_SIZE = 10
+/** How far out a label moves at a time to get clear of the others, and how often it may. */
+const LABEL_STEP = 7
+const LABEL_TRIES = 16
 
 const mod = (a: number, b: number) => ((a % b) + b) % b
 
@@ -201,9 +213,9 @@ const segments = computed<Segment[]>(() => {
   return out
 })
 
-/** Where a minute of the day falls at a radius: midnight at the top, running clockwise. */
+/** Where a minute of the day falls at a radius: midnight at the top, running anticlockwise. */
 function point(m: number, r: number): { x: number; y: number } {
-  const a = ((m / MINUTES) * 360 - 90) * (Math.PI / 180)
+  const a = (-(m / MINUTES) * 360 - 90) * (Math.PI / 180)
   return { x: CX + r * Math.cos(a), y: CY + r * Math.sin(a) }
 }
 
@@ -213,7 +225,7 @@ function wedge(s: Segment): string {
   const c = point(s.to, R_FACE)
   const d = point(s.from, R_FACE)
   const large = s.to - s.from > MINUTES / 2 ? 1 : 0
-  return `M${a.x} ${a.y}A${R_WEDGE} ${R_WEDGE} 0 ${large} 1 ${b.x} ${b.y}L${c.x} ${c.y}A${R_FACE} ${R_FACE} 0 ${large} 0 ${d.x} ${d.y}Z`
+  return `M${a.x} ${a.y}A${R_WEDGE} ${R_WEDGE} 0 ${large} 0 ${b.x} ${b.y}L${c.x} ${c.y}A${R_FACE} ${R_FACE} 0 ${large} 1 ${d.x} ${d.y}Z`
 }
 
 const pad = (n: number) => String(n).padStart(2, '0')
@@ -226,22 +238,95 @@ function length(m: number): string {
   return `${Math.floor(whole / 60)}h${pad(whole % 60)}`
 }
 
-const drawn = computed(() =>
-  segments.value.map((s, index) => ({
-    ...s,
-    index,
-    path: wedge(s),
-    name: ZODIAC_SIGNS[s.sign]!.name,
-    symbol: `${ZODIAC_SIGNS[s.sign]!.symbol}︎`,
-    roomy: s.to - s.from > MIN_LABELLED,
-    symbolAt: point((s.from + s.to) / 2, (R_FACE + R_WEDGE) / 2),
-    lengthAt: point((s.from + s.to) / 2, R_DURATION),
-    timeAt: point(s.from, R_TIME),
-    leadFrom: point(s.from, R_WEDGE + 2),
-    leadTo: point(s.from, R_TIME - 14),
-    active: minute.value >= s.from && minute.value < s.to,
-  })),
-)
+/** A sign's rising time as briefly as it can be said: `14m`, `1h05`. */
+function brief(m: number): string {
+  const whole = Math.round(m)
+  return whole < 60 ? `${whole}m` : length(whole)
+}
+
+interface Box {
+  x0: number
+  y0: number
+  x1: number
+  y1: number
+}
+
+/** The space a line of text takes when centred on a point. Glyphs average 0.56 of their size. */
+function boxAt(at: { x: number; y: number }, glyphs: number, size: number): Box {
+  const w = (glyphs * size * 0.56) / 2 + 2
+  const h = size / 2 + 1.5
+  return { x0: at.x - w, y0: at.y - h, x1: at.x + w, y1: at.y + h }
+}
+
+const clash = (a: Box, b: Box) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1
+
+/** A wedge narrower than this many pixels shares the depth of the ring with its neighbours. */
+const SYMBOL_ROOM = 24
+/** The radii thin wedges take turns at, so that the symbols of neighbours pass one another. */
+const SYMBOL_LANES = [R_FACE + 13, (R_FACE + R_WEDGE) / 2, R_WEDGE - 13]
+
+/**
+ * Where a wedge's symbol goes and how large it is. A wide wedge has it full size in the
+ * middle. A thin one has it smaller, on one of three radii in turn, so it may be wider than
+ * its own wedge without meeting the next; `symbolSize` is 0 where it would be too small to read.
+ */
+function symbolPlace(width: number, middle: number, index: number) {
+  const arc = width * ARC_PER_MINUTE
+  if (arc >= SYMBOL_ROOM) return { symbolSize: null, symbolAt: point(middle, SYMBOL_LANES[1]!) }
+  const size = Math.min(16, arc * 2.2)
+  return { symbolSize: size >= 6 ? size : 0, symbolAt: point(middle, SYMBOL_LANES[index % 3]!) }
+}
+
+/** The wedges with their labels, each outer label moved out until it is clear of the rest. */
+const layout = computed(() => {
+  const taken: Box[] = []
+  const wedges = segments.value.map((s, index) => {
+    const width = s.to - s.from
+    const roomy = width > MIN_LABELLED
+    const middle = (s.from + s.to) / 2
+    const lengthAt = point(middle, R_DURATION)
+    const lengthText = length(width)
+    // The lengths of the wide wedges stay where they are: the outer labels keep clear of them.
+    if (roomy && s.whole) taken.push(boxAt(lengthAt, lengthText.length, LABEL_SIZE))
+    return {
+      ...s,
+      index,
+      roomy,
+      path: wedge(s),
+      name: ZODIAC_SIGNS[s.sign]!.name,
+      symbol: `${ZODIAC_SIGNS[s.sign]!.symbol}︎`,
+      ...symbolPlace(width, middle, index),
+      lengthAt,
+      lengthText,
+      active: minute.value >= s.from && minute.value < s.to,
+    }
+  })
+  const labelled = wedges.map((w) => {
+    if (!w.startsHere) return { ...w, label: null }
+    // A thin wedge says everything outside: when it starts, which sign it is and how long it lasts.
+    const text = w.roomy ? clock(w.from) : w.whole ? `${clock(w.from)} ${w.symbol} ${brief(w.to - w.from)}` : `${clock(w.from)} ${w.symbol}`
+    const size = w.roomy ? LABEL_SIZE : TIGHT_SIZE
+    // The symbol's variation selector takes no room.
+    const glyphs = text.replace(/\uFE0E/g, '').length
+    let r = R_TIME
+    let at = point(w.from, r)
+    let box = boxAt(at, glyphs, size)
+    for (let k = 0; k < LABEL_TRIES && taken.some((other) => clash(box, other)); k++) {
+      r += LABEL_STEP
+      at = point(w.from, r)
+      box = boxAt(at, glyphs, size)
+    }
+    taken.push(box)
+    const edge = Math.max(R_WEDGE + 2, r - size / 2 - 3)
+    return { ...w, label: { text, at, tight: !w.roomy, leadFrom: point(w.from, R_WEDGE + 2), leadTo: point(w.from, edge) } }
+  })
+  // The drawing grows to hold labels that had to move beyond its usual edge.
+  const x0 = Math.floor(Math.min(0, ...taken.map((b) => b.x0 - 2)))
+  const y0 = Math.floor(Math.min(0, ...taken.map((b) => b.y0 - 2)))
+  const x1 = Math.ceil(Math.max(680, ...taken.map((b) => b.x1 + 2)))
+  const y1 = Math.ceil(Math.max(540, ...taken.map((b) => b.y1 + 2)))
+  return { wedges: labelled, viewBox: `${x0} ${y0} ${x1 - x0} ${y1 - y0}` }
+})
 
 /** The mark of the reference time on the face, while its day is the one shown. */
 const referenceMark = computed(() => {
@@ -311,16 +396,21 @@ const place = computed(() => {
         <FullscreenToggle :active="fullscreen.active.value" @toggle="fullscreen.toggle" />
       </div>
 
-      <svg class="ascendant-dial-chart" viewBox="0 0 680 540" role="img" aria-label="The signs rising through the day, with a hand at the time shown">
-        <g v-for="s in drawn" :key="`${day}-${s.index}`">
+      <svg class="ascendant-dial-chart" :viewBox="layout.viewBox" role="img" aria-label="The signs rising through the day, with a hand at the time shown">
+        <g v-for="s in layout.wedges" :key="`${day}-${s.index}`">
           <path class="ascendant-dial-wedge" :class="[s.sign % 2 ? 'is-odd' : 'is-even', { 'is-active': s.active }]" :d="s.path">
             <title>{{ s.name }}: {{ clock(s.from) }} to {{ clock(s.to) }}</title>
           </path>
-          <text v-if="s.roomy" class="ascendant-dial-sign" :x="s.symbolAt.x" :y="s.symbolAt.y">{{ s.symbol }}</text>
-          <text v-if="s.roomy && s.whole" class="ascendant-dial-length" :x="s.lengthAt.x" :y="s.lengthAt.y">{{ length(s.to - s.from) }}</text>
-          <template v-if="s.startsHere">
-            <line class="ascendant-dial-lead" :x1="s.leadFrom.x" :y1="s.leadFrom.y" :x2="s.leadTo.x" :y2="s.leadTo.y" />
-            <text class="ascendant-dial-time" :x="s.timeAt.x" :y="s.timeAt.y">{{ clock(s.from) }}</text>
+          <text v-if="s.symbolSize !== 0" class="ascendant-dial-sign" :style="s.symbolSize ? { fontSize: `${s.symbolSize}px` } : undefined" :x="s.symbolAt.x" :y="s.symbolAt.y">
+            {{ s.symbol }}
+          </text>
+          <text v-if="s.roomy && s.whole" class="ascendant-dial-length" :x="s.lengthAt.x" :y="s.lengthAt.y">{{ s.lengthText }}</text>
+          <template v-if="s.label">
+            <line class="ascendant-dial-lead" :x1="s.label.leadFrom.x" :y1="s.label.leadFrom.y" :x2="s.label.leadTo.x" :y2="s.label.leadTo.y" />
+            <text class="ascendant-dial-time" :class="{ 'is-tight': s.label.tight }" :x="s.label.at.x" :y="s.label.at.y">
+              <title>{{ s.name }}: {{ clock(s.from) }} to {{ clock(s.to) }}</title>
+              {{ s.label.text }}
+            </text>
           </template>
         </g>
 
@@ -342,14 +432,14 @@ const place = computed(() => {
           {{ ascendantText }}
         </text>
 
-        <g class="ascendant-dial-hand" :transform="`rotate(${(minute / MINUTES) * 360} ${CX} ${CY})`">
+        <g class="ascendant-dial-hand" :transform="`rotate(${-(minute / MINUTES) * 360} ${CX} ${CY})`">
           <line :x1="CX" :y1="CY + 16" :x2="CX" :y2="CY - 190" />
           <polygon :points="`${CX},${CY - 212} ${CX - 8},${CY - 190} ${CX + 8},${CY - 190}`" />
         </g>
         <circle class="ascendant-dial-hub" :cx="CX" :cy="CY" r="5" />
       </svg>
 
-      <p class="ascendant-dial-legend">Wedge size = time the sign holds the ascendant · outer labels = when each sign starts rising</p>
+      <p class="ascendant-dial-legend">The day runs anticlockwise · wedge size = time the sign holds the ascendant · outer labels = when each sign starts rising</p>
     </template>
   </div>
 </template>
