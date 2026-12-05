@@ -3,6 +3,8 @@ import { computed, ref, watch } from 'vue'
 import { bodySymbol } from '../lib/bodies'
 import { ZODIAC_SIGNS, formatFullDms, formatSignDms } from '../lib/degrees'
 import { round } from '../lib/format'
+import FullscreenToggle from './FullscreenToggle.vue'
+import { useFullscreen } from '../lib/fullscreen'
 
 /**
  * The bodies of one moment drawn on the sky, in one of three ways:
@@ -37,6 +39,10 @@ const props = defineProps<{
    */
   azimuthFromNorth?: boolean
 }>()
+
+/** The whole view can take the screen. */
+const root = ref<HTMLElement | null>(null)
+const fullscreen = useFullscreen(root)
 
 const WIDTH = 680
 const LEFT = 40
@@ -173,15 +179,18 @@ const readout = computed(() => {
 </script>
 
 <template>
-  <div class="sky-chart" :class="`is-${view}`">
+  <div ref="root" class="sky-chart fullscreen-view" :class="`is-${view}`">
     <b-notification v-if="!drawable" type="is-warning is-light" :closable="false">
       There is no horizon from this centre, so no azimuth or altitude to draw. The Ecliptic Band tab is still available.
     </b-notification>
     <template v-else>
-      <p class="sky-chart-readout">
-        <template v-if="readout"><strong>{{ readout.name }}</strong> · {{ readout.values }}</template>
-        <template v-else>Point at a body for its values</template>
-      </p>
+      <div class="sky-chart-head">
+        <p class="sky-chart-readout">
+          <template v-if="readout"><strong>{{ readout.name }}</strong> · {{ readout.values }}</template>
+          <template v-else>Point at a body for its values</template>
+        </p>
+        <FullscreenToggle :active="fullscreen.active.value" @toggle="fullscreen.toggle" />
+      </div>
 
       <svg class="sky-chart-drawing" :viewBox="`0 0 ${WIDTH} ${height}`" role="img" :aria-label="view === 'dome' ? 'The bodies on the whole sky' : view === 'panorama' ? 'The bodies by azimuth and altitude' : 'The bodies along the ecliptic'">
         <template v-if="view === 'dome'">

@@ -3,6 +3,8 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { ZODIAC_SIGNS, signDmsParts } from '../lib/degrees'
 import { shortHouseName } from '../lib/houses'
 import type { HouseSet } from '../api/types'
+import FullscreenToggle from './FullscreenToggle.vue'
+import { useFullscreen } from '../lib/fullscreen'
 
 /**
  * A chart dial that shows the houses of one system at a time, with buttons to move between
@@ -15,6 +17,10 @@ const props = defineProps<{
   ascendant: number
   mc: number
 }>()
+
+/** The whole view can take the screen. */
+const root = ref<HTMLElement | null>(null)
+const fullscreen = useFullscreen(root)
 
 const CX = 340
 const CY = 270
@@ -165,7 +171,8 @@ const note = computed(() => {
 </script>
 
 <template>
-  <div class="house-dial" :class="{ 'is-sectors': isSectors }">
+  <div ref="root" class="house-dial fullscreen-view" :class="{ 'is-sectors': isSectors }">
+    <FullscreenToggle :active="fullscreen.active.value" @toggle="fullscreen.toggle" />
     <svg v-if="currentSet" class="house-dial-chart" viewBox="0 0 680 560" role="img" :aria-label="`The houses of ${currentSet.name} on the zodiac`">
       <circle class="house-dial-ring" :cx="CX" :cy="CY" :r="R_OUTER" />
       <circle class="house-dial-ring" :cx="CX" :cy="CY" :r="R_SIGNS" />

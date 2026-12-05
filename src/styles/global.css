@@ -121,7 +121,9 @@
  *                   .longitude-timeline-tabs (Longitude Timeline: the Wheel tab, then the Table tab),
  *                   .rows-per-page (the rows-per-page setting, in Settings and at the foot of every paged table, to the
  *                   left of its pagination: a select and, for Custom, .rows-per-page-custom);
- *                   .fullscreen-view (a block that can take the whole screen: the wheel and the Solar System's .orbit-view;
+ *                   .fullscreen-view (a block that can take the whole screen: the wheel, the Solar System's .orbit-view, the
+ *                   ascendant dial, the house dial, the sky charts of Positions (.sky-chart-head holds the readout and the
+ *                   button) and the Moon Cycle;
  *                   styled by :fullscreen while it does, or .is-maximised where it can only fill the window;
  *                   html.has-maximised-view stops the page behind from scrolling), .fullscreen-toggle (the button that switches it);
  *                   .timeline-wheel (Planet Timeline's Wheel tab: the zodiac with the bodies moving round it),
@@ -2485,4 +2487,79 @@ html.has-maximised-view {
 #app .moon-cycle-handle:focus-visible {
   outline: 2px solid var(--acw-accent);
   outline-offset: 2px;
+}
+
+/* ---- Full screen for the sky charts, the house dial and the Moon Cycle ---- */
+
+/* Sky charts: the line of values with the button at its right. */
+#app .sky-chart-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75em;
+}
+
+#app .sky-chart-head .sky-chart-readout {
+  flex: 1 1 auto;
+}
+
+/* The house dial has no line of controls: the button sits at its top right corner. */
+#app .house-dial {
+  position: relative;
+}
+
+#app .house-dial > .fullscreen-toggle {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 1;
+}
+
+#app .house-dial.fullscreen-view:fullscreen > .fullscreen-toggle,
+#app .house-dial.fullscreen-view.is-maximised > .fullscreen-toggle {
+  top: 1rem;
+  right: 1.25rem;
+}
+
+#app .house-dial.fullscreen-view:fullscreen > .house-dial-side,
+#app .house-dial.fullscreen-view.is-maximised > .house-dial-side {
+  flex: none;
+}
+
+/* On a wide screen the dial keeps the cusps beside it. */
+@media (min-width: 1024px) and (orientation: landscape) {
+  #app .house-dial.fullscreen-view:fullscreen,
+  #app .house-dial.fullscreen-view.is-maximised {
+    flex-direction: row;
+    align-items: center;
+    gap: 1.5rem;
+  }
+
+  #app .house-dial.fullscreen-view:fullscreen > svg,
+  #app .house-dial.fullscreen-view.is-maximised > svg {
+    max-height: calc(100vh - 2rem);
+  }
+
+  #app .house-dial.fullscreen-view:fullscreen > .house-dial-side,
+  #app .house-dial.fullscreen-view.is-maximised > .house-dial-side {
+    flex: 0 0 22rem;
+    padding-top: 2rem;
+  }
+}
+
+/* The Moon Cycle: its charts take the width of the screen. */
+#app .moon-cycle.fullscreen-view:fullscreen .moon-cycle-panes,
+#app .moon-cycle.fullscreen-view.is-maximised .moon-cycle-panes {
+  flex: 1 1 auto;
+  align-content: center;
+  width: 100%;
+  max-width: none;
+  margin: 0 auto;
+}
+
+/* Stacked, they are held to the height of the screen. */
+@container (max-width: 1079px) {
+  #app .moon-cycle.fullscreen-view:fullscreen .moon-cycle-panes,
+  #app .moon-cycle.fullscreen-view.is-maximised .moon-cycle-panes {
+    max-width: calc((100vh - 9rem) * 1.1);
+  }
 }
