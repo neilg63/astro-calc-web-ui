@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { ZODIAC_SIGNS, signDmsParts } from '../lib/degrees'
-import { julToUnixMillisecs } from '../lib/julian-date'
+import { julToDateParts } from '../lib/julian-date'
 import { round } from '../lib/format'
 import UtcTime from './UtcTime.vue'
 import DegreeValue from './DegreeValue.vue'
@@ -104,7 +104,8 @@ function eclAt(list: EclSample[], jd: number): { lng: number; lat: number } {
 function horAt(list: HorSample[], jd: number): { azi: number; alt: number } {
   const s = around(list, jd)
   if (!s) return { azi: 0, alt: 0 }
-  const vector = (p: HorSample) => [Math.cos(rad(p.alt)) * Math.cos(rad(p.azi)), Math.cos(rad(p.alt)) * Math.sin(rad(p.azi)), Math.sin(rad(p.alt))]
+  // The API's horizontal azimuth counts from the south westwards: half a turn on, it is from north through east.
+  const vector = (p: HorSample) => [Math.cos(rad(p.alt)) * Math.cos(rad(p.azi + 180)), Math.cos(rad(p.alt)) * Math.sin(rad(p.azi + 180)), Math.sin(rad(p.alt))]
   const [a, b] = [vector(s.a), vector(s.b)]
   const [x, y, z] = [0, 1, 2].map((k) => a[k]! + (b[k]! - a[k]!) * s.f) as [number, number, number]
   return { azi: mod(deg(Math.atan2(y, x)), 360), alt: deg(Math.atan2(z, Math.hypot(x, y))) }
@@ -230,8 +231,8 @@ const dayTicks = computed(() => {
 })
 
 function shortDate(at: number): string {
-  const d = new Date(julToUnixMillisecs(at))
-  return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`
+  const parts = julToDateParts(at)
+  return parts ? `${parts.day} ${MONTHS[parts.month - 1]}` : ''
 }
 /** A longitude by sign to the degree, the symbol as text and not as an emoji: `16° ♐`. */
 function signDegree(lng: number): string {

@@ -1,26 +1,54 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { useEndpoint } from '../api/useEndpoint'
-import { momentParams, useMomentForm } from '../lib/queryForms'
+import { momentParams, rangeEndParams, useMomentForm, useRangeEndForm } from '../lib/queryForms'
 import { usePreferencesStore } from '../stores/preferences'
 import { useReferenceStore } from '../stores/reference'
+import { BODY_ALIASES, withBodySymbol } from '../lib/bodies'
 import { ayanamshaLabel } from '../lib/zodiac'
 import { formatFullDms } from '../lib/degrees'
 import { formatJd, formatJdSpan, formatPercent, round } from '../lib/format'
+import { usePerPage } from '../lib/paging'
 import { useTimeBasis } from '../lib/timeBasis'
 import MomentFields from '../components/MomentFields.vue'
+import RangeEndFields from '../components/RangeEndFields.vue'
 import LocationFields from '../components/LocationFields.vue'
 import BodySelect from '../components/BodySelect.vue'
 import BodyKey from '../components/BodyKey.vue'
 import DegreeValue from '../components/DegreeValue.vue'
+import RowsPerPage from '../components/RowsPerPage.vue'
 import RunButton from '../components/RunButton.vue'
 import ResultPanel from '../components/ResultPanel.vue'
 import UtcTime from '../components/UtcTime.vue'
-import type { AyanamshaValue, GeoJson, Moment, NakshatraEntry } from '../api/types'
+import type { AyanamshaValue, GeoJson, Moment, NakshatraEntry, NakshatraStep } from '../api/types'
+
+/**
+ * The lunar mansions in two panes: the nakshatra each body is in at a moment, and each
+ * body's passage through them from that moment on. Choosing a tab sends its query, unless
+ * the answer to that very query is already kept: see `RunMode` in `useEndpoint`.
+ */
+const TABS = [
+  { key: 'moment', label: 'Nakshatras', icon: 'star-crescent' },
+  { key: 'timeline', label: 'Timeline', icon: 'star-shooting' },
+] as const
+type TabKey = (typeof TABS)[number]['key']
+
+const route = useRoute()
+const router = useRouter()
+/** The tab in force is in the address (`?tab=timeline`), so that each can be linked to. */
+const activeTab = computed({
+  get: () => Math.max(TABS.findIndex((t) => t.key === route.query.tab), 0),
+  set: (index: number) => {
+    router.replace({ query: { ...route.query, tab: index > 0 ? TABS[index]?.key : undefined } })
+  },
+})
+const tab = computed<TabKey>(() => TABS[activeTab.value]!.key)
 
 const prefs = usePreferencesStore()
 const reference = useReferenceStore()
 const moment = useMomentForm()
+const rangeEnd = useRangeEndForm()
 
 onMounted(() => reference.loadAll())
 
@@ -31,8 +59,25 @@ const DEFAULT_AYANAMSHA = 'tc'
 const GRAHAS = ['su', 'mo', 'ma', 'me', 'ju', 've', 'sa', 'ra', 'ke']
 
 // The page keeps its own ayanamsha: a nakshatra always has one, whatever zodiac the other
-// pages are set to.
-const form = reactive({ bodies: [...GRAHAS], aya: prefs.ayanamshas[0] ?? DEFAULT_AYANAMSHA })
+// pages are set to. Each pane keeps its own bodies: all the grahas at a moment, but for the
+// timeline the Moon and the Sun, the two that go through the nakshatras in order. The
+// timeline's count is once round.
+const form = reactive({
+  bodies: [...GRAHAS],
+  timelineBodies: ['mo', 'su'],
+  aya: prefs.ayanamshas[0] ?? DEFAULT_AYANAMSHA,
+  num: 27,
+})
+/** The bodies of the pane on show. */
+const bodies = computed({
+  get: () => (tab.value === 'moment' ? form.bodies : form.timelineBodies),
+  set: (keys: string[]) => {
+    if (tab.value === 'moment') form.bodies = keys
+    else form.timelineBodies = keys
+  },
+})
+
+// ---- At a moment ----
 
 interface NakshatraResult {
   date: Moment
@@ -44,15 +89,15 @@ interface NakshatraResult {
   bodies: NakshatraEntry[]
 }
 
-const { data, error, loading, run, lastUrl } = useEndpoint<NakshatraResult>('/nakshatra')
+const momentQuery = useEndpoint<NakshatraResult>('/nakshatra')
 
-const rows = computed<NakshatraEntry[]>(() => data.value?.bodies ?? [])
+const rows = computed<NakshatraEntry[]>(() => momentQuery.data.value?.bodies ?? [])
 
 /** The Moon's row, when the Moon was asked for: the birth star of the moment. */
 const moon = computed(() => rows.value.find((row) => row.key === 'mo'))
 
 /** The ascendant is the one point here that needs a place. */
-const needsPlace = computed(() => form.bodies.includes('as'))
+const needsPlace = computed(() => tab.value === 'moment' && form.bodies.includes('as'))
 
 /** Names the row by its nakshatra (`nakshatra-1` Ashwini to `nakshatra-27` Revati), pada and lord; the Moon's is `is-moon`. */
 function rowClass(row: NakshatraEntry): string {
@@ -72,24 +117,91 @@ function durationTooltip(row: NakshatraEntry): string {
   return `${round(row.end_jd - row.start_jd, 3)} days · leaves ${formatJd(row.end_jd, mode, basis.offset.value ?? 0)} (${zone})`
 }
 
+// ---- The timeline ----
+
+interface NakshatraTimelineResult {
+  date: Moment
+  start_date: Moment
+  end_date: Moment | null
+  ps: string
+  ayanamsha: AyanamshaValue
+  /** Degrees in one nakshatra: 13°20′. */
+  span: number
+  bodies: { key: string; items: NakshatraStep[] }[]
+}
+
+/** A table row: a nakshatra entered, with the moment the body moves on. */
+type StepRow = NakshatraStep & { end_jd: number | null; current: boolean }
+
+const timelineQuery = useEndpoint<NakshatraTimelineResult>('/nakshatras')
+
+/** The count of the listing shown; null when it runs to an end date. */
+const listed = ref<{ num: number | null } | null>(null)
+
+/** The body on show in the Timeline pane. */
+const bodyTab = ref(0)
+watch(timelineQuery.data, (res) => {
+  if (bodyTab.value >= (res?.bodies.length ?? 0)) bodyTab.value = 0
+})
+
+/**
+ * Each body's rows, each ending when the next begins. An open-ended request asks for one
+ * more than the count, so the last row shown has its end too.
+ */
+const bodyTabs = computed(() =>
+  (timelineQuery.data.value?.bodies ?? []).map((body) => {
+    const count = listed.value?.num ?? body.items.length
+    const steps: StepRow[] = body.items.slice(0, count).map((item, i) => ({ ...item, end_jd: body.items[i + 1]?.start_jd ?? null, current: i === 0 }))
+    return { key: body.key, rows: steps, retrograde: steps.some((row) => row.direct === false) }
+  }),
+)
+
+function bodyName(key: string): string {
+  return BODY_ALIASES[key] ?? reference.bodies.find((b) => b.key === key)?.name ?? key
+}
+
+/**
+ * Names the row by its nakshatra (`nakshatra-1` Ashwini to `nakshatra-27` Revati) and lord,
+ * marks the one in force (`is-current`) and one entered moving backwards (`is-retrograde`).
+ */
+function stepRowClass(row: StepRow): string {
+  return `nakshatra-${row.num} lord-${row.lord}${row.current ? ' is-current' : ''}${row.direct === false ? ' is-retrograde' : ''}`
+}
+
+/** Rows on a page of the tables: the setting, which also hides the pagination of a short table. */
+const perPage = usePerPage()
+
+// ---- Sending ----
+
+const loading = computed(() => (tab.value === 'moment' ? momentQuery.loading.value : timelineQuery.loading.value))
+
+/** The button that sends the query, so that choosing a tab can press it. */
+const runButton = ref<InstanceType<typeof RunButton> | null>(null)
+// Choosing a tab shows the kept answer, or asks where there is none.
+watch(activeTab, () => runButton.value?.send('kept'), { flush: 'post' })
+
 function submit() {
-  run({
-    bodies: form.bodies,
-    ...momentParams(moment),
-    aya: form.aya,
-    loc: needsPlace.value ? prefs.loc : undefined,
-  })
+  if (tab.value === 'moment') {
+    momentQuery.run({ bodies: form.bodies, ...momentParams(moment), aya: form.aya, loc: needsPlace.value ? prefs.loc : undefined })
+    return
+  }
+  const end = rangeEndParams(rangeEnd)
+  const openEnded = Object.keys(end).length === 0
+  listed.value = { num: openEnded ? form.num : null }
+  timelineQuery.run({ bodies: form.timelineBodies, ...momentParams(moment), ...end, num: openEnded ? form.num + 1 : undefined, aya: form.aya })
 }
 </script>
 
 <template>
   <section class="view-page view-nakshatras">
-    <p class="view-subtitle subtitle">The 27 lunar mansions: 13°20′ divisions of the sidereal zodiac, each of four padas. Every graha has one, with the time it entered and how long it stays; the Moon's at birth is the birth star.</p>
-
     <div class="view-form box horizontal-form">
-      <BodySelect v-model="form.bodies" perspective="geo" />
+      <BodySelect v-model="bodies" perspective="geo" />
       <MomentFields :form="moment" />
+      <RangeEndFields v-if="tab === 'timeline'" :form="rangeEnd" />
       <b-field grouped group-multiline>
+        <b-field v-if="tab === 'timeline'" label="Count (when open-ended)" label-position="on-border">
+          <b-numberinput size="is-small" v-model="form.num" :min="1" :max="999" :controls="false" />
+        </b-field>
         <b-field class="ayanamsha-select" label="Ayanamsha" label-position="on-border">
           <b-select v-model="form.aya" size="is-small">
             <option v-for="a in reference.ayanamshas" :key="a.key" :value="a.key">{{ ayanamshaLabel(a.name) }}</option>
@@ -97,43 +209,82 @@ function submit() {
         </b-field>
       </b-field>
       <LocationFields v-if="needsPlace" />
-      <RunButton :loading="loading" @click="submit" />
+      <RunButton ref="runButton" :loading="loading" @click="submit" />
     </div>
 
-    <ResultPanel :data="data" :error="error" :loading="loading" :last-url="lastUrl">
-      <template #default="{ data: res }">
-        <p v-if="moon" class="nakshatra-moon mb-2">
-          Moon in <strong>{{ moon.name }}</strong>, pada {{ moon.pada }} · lord <BodyKey :value="moon.lord" named />
-          <template v-if="moon.start_jd != null && moon.end_jd != null"> · entered <UtcTime :value="moon.start_jd" /> for {{ formatJdSpan(moon.start_jd, moon.end_jd) }}</template>
+    <b-tabs v-model="activeTab" size="is-small" :animated="false" class="rise-sets-tabs nakshatra-tabs">
+      <b-tab-item :label="TABS[0].label" :icon="TABS[0].icon">
+        <p class="view-subtitle subtitle">The 27 lunar mansions: 13°20′ divisions of the sidereal zodiac, each of four padas. Every graha has one, with the time it entered and how long it stays; the Moon's at birth is the birth star.</p>
+        <ResultPanel :data="momentQuery.data.value" :error="momentQuery.error.value" :loading="momentQuery.loading.value" :last-url="momentQuery.lastUrl.value">
+          <template #default="{ data: res }">
+            <p v-if="moon" class="nakshatra-moon mb-2">
+              Moon in <strong>{{ moon.name }}</strong>, pada {{ moon.pada }} · lord <BodyKey :value="moon.lord" named />
+              <template v-if="moon.start_jd != null && moon.end_jd != null"> · entered <UtcTime :value="moon.start_jd" /> for {{ formatJdSpan(moon.start_jd, moon.end_jd) }}</template>
+            </p>
+            <p class="result-summary">
+              geocentric · sidereal ({{ ayanamshaLabel((res as NakshatraResult).ayanamsha.name) }}, {{ round((res as NakshatraResult).ayanamsha.value, 4) }}°)
+            </p>
+            <b-table class="nakshatras-table" :data="rows" :row-class="rowClass" striped narrowed>
+              <b-table-column field="key" label="Body" v-slot="props"><BodyKey :value="props.row.key" /></b-table-column>
+              <b-table-column field="lng" label="Longitude" v-slot="props">
+                <DegreeValue :value="props.row.lng" :ayanamsha="ayanamshaLabel((res as NakshatraResult).ayanamsha.name)" />
+              </b-table-column>
+              <b-table-column field="num" label="#" numeric v-slot="props">{{ props.row.num }}</b-table-column>
+              <b-table-column field="name" label="Nakshatra" v-slot="props"><span class="nakshatra-name">{{ props.row.name }}</span></b-table-column>
+              <b-table-column field="pada" label="Pada" numeric v-slot="props">{{ props.row.pada }}</b-table-column>
+              <b-table-column field="lord" label="Lord" v-slot="props"><BodyKey :value="props.row.lord" /></b-table-column>
+              <b-table-column field="degrees" label="Within" numeric v-slot="props">
+                <span class="nakshatra-degrees" :title="`${round(props.row.degrees, 4)}° of ${formatFullDms((res as NakshatraResult).span)}`">{{ formatFullDms(props.row.degrees) }}</span>
+              </b-table-column>
+              <b-table-column field="fraction" label="Elapsed" numeric v-slot="props">{{ formatPercent(props.row.fraction) }}</b-table-column>
+              <b-table-column field="start_jd" label="Entered" v-slot="props">
+                <UtcTime v-if="props.row.start_jd != null" class="nakshatra-start" :value="props.row.start_jd" />
+                <span v-else class="nakshatra-start is-unknown">—</span>
+              </b-table-column>
+              <b-table-column field="end_jd" label="Duration" numeric v-slot="props">
+                <b-tooltip v-if="props.row.start_jd != null && props.row.end_jd != null" class="nakshatra-duration" :label="durationTooltip(props.row)" position="is-top" dashed>
+                  {{ formatJdSpan(props.row.start_jd, props.row.end_jd) }}
+                </b-tooltip>
+                <span v-else class="nakshatra-duration is-unknown">—</span>
+              </b-table-column>
+            </b-table>
+          </template>
+        </ResultPanel>
+      </b-tab-item>
+
+      <b-tab-item :label="TABS[1].label" :icon="TABS[1].icon">
+        <p class="view-subtitle subtitle">
+          Each body's passage through the 27 nakshatras: the moment it enters each one and how long it stays. A planet that turns retrograde steps back into the one before.
         </p>
-        <p class="result-summary">
-          geocentric · sidereal ({{ ayanamshaLabel((res as NakshatraResult).ayanamsha.name) }}, {{ round((res as NakshatraResult).ayanamsha.value, 4) }}°)
-        </p>
-        <b-table class="nakshatras-table" :data="rows" :row-class="rowClass" striped narrowed>
-          <b-table-column field="key" label="Body" v-slot="props"><BodyKey :value="props.row.key" /></b-table-column>
-          <b-table-column field="lng" label="Longitude" v-slot="props">
-            <DegreeValue :value="props.row.lng" :ayanamsha="ayanamshaLabel((res as NakshatraResult).ayanamsha.name)" />
-          </b-table-column>
-          <b-table-column field="num" label="#" numeric v-slot="props">{{ props.row.num }}</b-table-column>
-          <b-table-column field="name" label="Nakshatra" v-slot="props"><span class="nakshatra-name">{{ props.row.name }}</span></b-table-column>
-          <b-table-column field="pada" label="Pada" numeric v-slot="props">{{ props.row.pada }}</b-table-column>
-          <b-table-column field="lord" label="Lord" v-slot="props"><BodyKey :value="props.row.lord" /></b-table-column>
-          <b-table-column field="degrees" label="Within" numeric v-slot="props">
-            <span class="nakshatra-degrees" :title="`${round(props.row.degrees, 4)}° of ${formatFullDms((res as NakshatraResult).span)}`">{{ formatFullDms(props.row.degrees) }}</span>
-          </b-table-column>
-          <b-table-column field="fraction" label="Elapsed" numeric v-slot="props">{{ formatPercent(props.row.fraction) }}</b-table-column>
-          <b-table-column field="start_jd" label="Entered" v-slot="props">
-            <UtcTime v-if="props.row.start_jd != null" class="nakshatra-start" :value="props.row.start_jd" />
-            <span v-else class="nakshatra-start is-unknown">—</span>
-          </b-table-column>
-          <b-table-column field="end_jd" label="Duration" numeric v-slot="props">
-            <b-tooltip v-if="props.row.start_jd != null && props.row.end_jd != null" class="nakshatra-duration" :label="durationTooltip(props.row)" position="is-top" dashed>
-              {{ formatJdSpan(props.row.start_jd, props.row.end_jd) }}
-            </b-tooltip>
-            <span v-else class="nakshatra-duration is-unknown">—</span>
-          </b-table-column>
-        </b-table>
-      </template>
-    </ResultPanel>
+        <ResultPanel :data="timelineQuery.data.value" :error="timelineQuery.error.value" :loading="timelineQuery.loading.value" :last-url="timelineQuery.lastUrl.value">
+          <template #default="{ data: res }">
+            <p class="result-summary">
+              geocentric · sidereal ({{ ayanamshaLabel((res as NakshatraTimelineResult).ayanamsha.name) }}, {{ round((res as NakshatraTimelineResult).ayanamsha.value, 4) }}°)
+            </p>
+            <b-tabs v-model="bodyTab" size="is-small" :animated="false" class="rise-sets-tabs nakshatra-timeline-tabs">
+              <b-tab-item v-for="body in bodyTabs" :key="body.key" :label="withBodySymbol(body.key, bodyName(body.key))">
+                <b-table class="jd-table nakshatra-timeline-table" :data="body.rows" :row-class="stepRowClass" striped narrowed hoverable :paginated="body.rows.length > perPage" :per-page="perPage">
+                  <template #bottom-left><RowsPerPage /></template>
+                  <b-table-column field="num" label="#" numeric v-slot="props">{{ props.row.num }}</b-table-column>
+                  <b-table-column field="name" label="Nakshatra" v-slot="props"><span class="nakshatra-name">{{ props.row.name }}</span></b-table-column>
+                  <b-table-column field="lord" label="Lord" v-slot="props"><BodyKey :value="props.row.lord" /></b-table-column>
+                  <b-table-column field="start_jd" label="Entered" v-slot="props">
+                    <UtcTime v-if="props.row.start_jd != null" class="nakshatra-start" :value="props.row.start_jd" />
+                    <span v-else class="nakshatra-start is-unknown">—</span>
+                  </b-table-column>
+                  <b-table-column field="end_jd" label="Duration" numeric v-slot="props">
+                    <span class="nakshatra-duration" :class="{ 'is-unknown': props.row.start_jd == null || props.row.end_jd == null }">{{ formatJdSpan(props.row.start_jd, props.row.end_jd) }}</span>
+                  </b-table-column>
+                  <b-table-column field="direct" label="Motion" :visible="body.retrograde" v-slot="props">
+                    <span v-if="props.row.direct === false" class="nakshatra-motion is-retrograde" title="Entered moving backwards, at its end">℞ retrograde</span>
+                    <span v-else-if="props.row.direct" class="nakshatra-motion is-direct">direct</span>
+                  </b-table-column>
+                </b-table>
+              </b-tab-item>
+            </b-tabs>
+          </template>
+        </ResultPanel>
+      </b-tab-item>
+    </b-tabs>
   </section>
 </template>

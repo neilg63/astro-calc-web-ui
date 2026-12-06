@@ -82,6 +82,21 @@
  *                   .moon-cycle-sun (.is-down below the horizon), .moon-cycle-ground, .moon-cycle-altitude,
  *                   .moon-cycle-horizon, .moon-cycle-compass, .moon-cycle-trail, .moon-cycle-line (.is-played),
  *                   .moon-cycle-handle);
+ *                   .rise-set-tabs (Rise and Set: the Sun and Moon Paths, Rise / Set, By Day and Indian Day panes);
+ *                   .transposed-tabs (Transposed Positions and Transits: the Positions and Transits panes);
+ *                   .nakshatra-tabs (Nakshatras: the Nakshatras and Timeline panes);
+ *                   .special-angles-tabs (Special Angles: the Sphutas and Greek Lots panes), .lots-table (the Greek lots;
+ *                   rows are tr.lot-<key>);
+ *                   .transit-paths (the Paths animation: .transit-paths-controls with the play button, .transit-paths-speed,
+ *                   its value in .transit-paths-speed-value, and .transit-paths-clock; .transit-paths-cards, a
+ *                   .transit-paths-card for each body with its .transit-paths-card-title and .transit-paths-bar;
+ *                   .transit-paths-panes, the grid of its two charts, each a .transit-paths-chart (.is-sky the sky,
+ *                   .is-lanes the span, to its right in a wide window): .transit-paths-label (.is-small, .is-start,
+ *                   .is-middle, .is-end), .transit-paths-daylight, .transit-paths-ground, .transit-paths-grid,
+ *                   .transit-paths-compass, .transit-paths-horizon, .transit-paths-path, .transit-paths-event,
+ *                   .transit-paths-dark and .transit-paths-lit for the two parts of the Moon's disc,
+ *                   .transit-paths-midnight, .transit-paths-lane, .transit-paths-lane-name, .transit-paths-tick,
+ *                   .transit-paths-tick-label, .transit-paths-now, .transit-paths-handle; .transit-paths-note);
  *                   .tithis-table (the Tithis listing: tr.paksha-shukla and tr.paksha-krishna for the waxing and
  *                   waning halves, tr.phase-1 to tr.phase-4 where a row begins at a Moon phase, new moon in the
  *                   accent colour and full moon in bold, tr.is-current in italics for the one in force),
@@ -144,7 +159,7 @@
  *                   .sphutas-day (Sphutas: the line giving the weekday, day or night and the yoga), .sphutas-parts (the lords
  *                   of the eight parts of the day or night; .is-lordless for the part with none), .sphutas-tables (the three
  *                   tables side by side where there is room), .sphutas-table (each of them; rows are tr.sphuta-<key>);
- *                   .nakshatra-timeline-tabs (Nakshatra Timeline: one tab per body), .nakshatra-timeline-table (a body's
+ *                   .nakshatra-timeline-tabs (the Nakshatras page's Timeline pane: one tab per body), .nakshatra-timeline-table (a body's
  *                   listing: rows are tr.nakshatra-N and tr.lord-<body key> too, tr.is-current in bold for the one in
  *                   force and tr.is-retrograde in italics where the body came in backwards),
  *                   .nakshatra-motion (.is-direct or .is-retrograde: the cell that says which);
@@ -2489,6 +2504,238 @@ html.has-maximised-view {
   outline-offset: 2px;
 }
 
+/* ---- Rise and Set: the Paths animation ---- */
+
+#app .transit-paths {
+  container-type: inline-size;
+}
+
+#app .transit-paths-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75em;
+  font-size: 0.85em;
+  color: var(--acw-text-muted);
+}
+
+#app .transit-paths-speed {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+}
+
+#app .transit-paths-speed input {
+  width: 9em;
+  accent-color: var(--acw-accent);
+}
+
+#app .transit-paths-speed-value {
+  min-width: 4.5em;
+  font-variant-numeric: tabular-nums;
+}
+
+#app .transit-paths-clock {
+  flex: 1 1 auto;
+  color: var(--bulma-text-strong);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+#app .transit-paths-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(17em, 1fr));
+  gap: 0.75em;
+  max-width: 760px;
+  margin: 0.6em 0;
+}
+
+#app .transit-paths-card {
+  padding: 0.5em 0.75em;
+  border: 1px solid var(--acw-border);
+  border-left: 3px solid var(--body-colour);
+  border-radius: 6px;
+  background: var(--acw-surface);
+  font-size: 0.82em;
+  font-variant-numeric: tabular-nums;
+  color: var(--acw-text-muted);
+}
+
+#app .transit-paths-card strong {
+  color: var(--bulma-text-strong);
+}
+
+#app .transit-paths-card .transit-paths-card-title {
+  color: var(--body-colour);
+  font-weight: 600;
+}
+
+#app .transit-paths-bar {
+  height: 5px;
+  margin: 0.3em 0;
+  border-radius: 3px;
+  background: var(--acw-border);
+  overflow: hidden;
+}
+
+#app .transit-paths-bar div {
+  height: 100%;
+  background: var(--body-colour);
+}
+
+/* Stacked: the sky, then the lanes of the span. */
+#app .transit-paths-panes {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  max-width: 760px;
+}
+
+/* In a wide window the lanes stand to the right of the sky. */
+@container (min-width: 1080px) {
+  #app .transit-paths-panes {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: center;
+    column-gap: 1.5em;
+    max-width: 1560px;
+  }
+
+  #app .transit-paths-cards {
+    max-width: 1560px;
+  }
+}
+
+#app .transit-paths-chart {
+  display: block;
+  width: 100%;
+  user-select: none;
+}
+
+#app .transit-paths-chart.is-lanes {
+  touch-action: none;
+  cursor: ew-resize;
+}
+
+#app .transit-paths-chart text {
+  text-anchor: middle;
+  dominant-baseline: central;
+  fill: currentColor;
+  font-size: 12px;
+}
+
+#app .transit-paths-chart .transit-paths-label {
+  fill: var(--acw-text-muted);
+}
+
+#app .transit-paths-chart .transit-paths-label.is-small {
+  font-size: 11px;
+}
+
+#app .transit-paths-chart .transit-paths-label.is-start {
+  text-anchor: start;
+}
+
+#app .transit-paths-chart .transit-paths-label.is-end {
+  text-anchor: end;
+}
+
+#app .transit-paths-daylight {
+  fill: #ef9f27;
+}
+
+#app .transit-paths-ground {
+  fill: rgba(136, 135, 128, 0.14);
+}
+
+#app .transit-paths-grid {
+  stroke: var(--acw-border);
+  stroke-width: 0.5;
+  stroke-dasharray: 2 3;
+}
+
+#app .transit-paths-chart .transit-paths-compass {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+#app .transit-paths-horizon {
+  stroke: var(--acw-text-muted);
+  stroke-width: 1.3;
+}
+
+#app .transit-paths-path {
+  fill: none;
+  stroke-width: 1.2;
+  stroke-dasharray: 4 3;
+  opacity: 0.75;
+}
+
+#app .transit-paths-chart .transit-paths-event {
+  font-size: 11px;
+  font-weight: 600;
+}
+
+#app .transit-paths-dark {
+  fill: #444441;
+  stroke: #7f77dd;
+  stroke-width: 1;
+}
+
+#app .transit-paths-lit {
+  fill: #f1efe8;
+}
+
+#app .transit-paths-midnight {
+  stroke: var(--acw-text-muted);
+  stroke-width: 0.6;
+  stroke-dasharray: 2 3;
+}
+
+#app .transit-paths-lane {
+  fill: none;
+  stroke: var(--acw-border);
+  stroke-width: 0.6;
+}
+
+#app .transit-paths-chart .transit-paths-lane-name {
+  text-anchor: end;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+#app .transit-paths-tick {
+  stroke: currentColor;
+  stroke-width: 1;
+}
+
+#app .transit-paths-chart .transit-paths-tick-label {
+  fill: var(--acw-text-muted);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+#app .transit-paths-now {
+  stroke: #d85a30;
+  stroke-width: 1.5;
+}
+
+#app .transit-paths-handle {
+  fill: #d85a30;
+  stroke: var(--acw-bg);
+  stroke-width: 2;
+  cursor: grab;
+}
+
+#app .transit-paths-handle:focus-visible {
+  outline: 2px solid var(--acw-accent);
+  outline-offset: 2px;
+}
+
+#app .transit-paths-note {
+  margin-top: 0.4em;
+  font-size: 0.8em;
+  color: var(--acw-text-muted);
+}
+
 /* ---- Full screen for the sky charts, the house dial and the Moon Cycle ---- */
 
 /* Sky charts: the line of values with the button at its right. */
@@ -2561,5 +2808,32 @@ html.has-maximised-view {
   #app .moon-cycle.fullscreen-view:fullscreen .moon-cycle-panes,
   #app .moon-cycle.fullscreen-view.is-maximised .moon-cycle-panes {
     max-width: calc((100vh - 9rem) * 1.1);
+  }
+}
+
+/* The Paths animation: its charts take the width of the screen. */
+#app .transit-paths.fullscreen-view:fullscreen .transit-paths-panes,
+#app .transit-paths.fullscreen-view.is-maximised .transit-paths-panes,
+#app .transit-paths.fullscreen-view:fullscreen .transit-paths-cards,
+#app .transit-paths.fullscreen-view.is-maximised .transit-paths-cards {
+  width: 100%;
+  max-width: none;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+#app .transit-paths.fullscreen-view:fullscreen .transit-paths-panes,
+#app .transit-paths.fullscreen-view.is-maximised .transit-paths-panes {
+  flex: 1 1 auto;
+  align-content: center;
+}
+
+/* Stacked, they are held to the height of the screen. */
+@container (max-width: 1079px) {
+  #app .transit-paths.fullscreen-view:fullscreen .transit-paths-panes,
+  #app .transit-paths.fullscreen-view.is-maximised .transit-paths-panes,
+  #app .transit-paths.fullscreen-view:fullscreen .transit-paths-cards,
+  #app .transit-paths.fullscreen-view.is-maximised .transit-paths-cards {
+    max-width: calc((100vh - 16rem) * 1.3);
   }
 }

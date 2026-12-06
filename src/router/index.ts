@@ -22,10 +22,13 @@ const routes = [
   { path: '/angles', redirect: { path: '/houses', query: { tab: 'points' } } },
   { path: '/houses', name: 'houses', component: () => import('../views/HousesView.vue'), meta: { label: 'Houses and Points' } },
   { path: '/ayanamsha', name: 'ayanamsha', component: () => import('../views/AyanamshaView.vue'), meta: { label: 'Ayanamsha' } },
-  { path: '/rise-set', name: 'rise-set', component: () => import('../views/RiseSetView.vue'), meta: { label: 'Rise / Set' } },
-  { path: '/rise-sets', name: 'rise-sets', component: () => import('../views/RiseSetsView.vue'), meta: { label: 'Rise / Set by Day' } },
-  { path: '/transposed-positions', name: 'transposed-positions', component: () => import('../views/TransposedPositionsView.vue'), meta: { label: 'Transposed Positions' } },
-  { path: '/transposed-transits', name: 'transposed-transits', component: () => import('../views/TransposedTransitsView.vue'), meta: { label: 'Transposed Transits' } },
+  { path: '/rise-set', name: 'rise-set', component: () => import('../views/RiseSetView.vue'), meta: { label: 'Rise and Set' } },
+  // Rise / Set by Day and the animation of the paths are tabs of the Rise / Set page.
+  { path: '/rise-sets', redirect: { path: '/rise-set', query: { tab: 'days' } } },
+  { path: '/rise-set-events', redirect: '/rise-set' },
+  { path: '/transposed-positions', name: 'transposed-positions', component: () => import('../views/TransposedPositionsView.vue'), meta: { label: 'Transposed Positions and Transits' } },
+  // Transposed Transits is a tab of the Transposed Positions and Transits page.
+  { path: '/transposed-transits', redirect: { path: '/transposed-positions', query: { tab: 'transits' } } },
   { path: '/stations', name: 'stations', component: () => import('../views/StationsView.vue'), meta: { label: 'Stations' } },
   { path: '/moon-phases', name: 'moon-phases', component: () => import('../views/MoonPhasesView.vue'), meta: { label: 'Moon Phases and Tithis' } },
   // Tithis, karanas and the animation of the cycle are tabs of the Moon Phases page.
@@ -34,13 +37,18 @@ const routes = [
   { path: '/moon-cycle', redirect: { path: '/moon-phases', query: { tab: 'cycle' } } },
   { path: '/nakshatra', redirect: '/nakshatras' },
   { path: '/nakshatras', name: 'nakshatras', component: () => import('../views/NakshatrasView.vue'), meta: { label: 'Nakshatras' } },
-  { path: '/nakshatra-progress', redirect: '/nakshatra-timeline' },
-  { path: '/nakshatra-timeline', name: 'nakshatra-timeline', component: () => import('../views/NakshatraTimelineView.vue'), meta: { label: 'Nakshatra Timeline' } },
-  { path: '/indian-day', name: 'indian-day', component: () => import('../views/IndianDayView.vue'), meta: { label: 'Indian Day' } },
-  { path: '/sphutas', name: 'sphutas', component: () => import('../views/SphutasView.vue'), meta: { label: 'Sphutas' } },
+  // The Nakshatra Timeline is a tab of the Nakshatras page.
+  { path: '/nakshatra-progress', redirect: { path: '/nakshatras', query: { tab: 'timeline' } } },
+  { path: '/nakshatra-timeline', redirect: { path: '/nakshatras', query: { tab: 'timeline' } } },
+  // The Indian Day is a tab of the Rise and Set page.
+  { path: '/indian-day', redirect: { path: '/rise-set', query: { tab: 'indian' } } },
+  { path: '/special-angles', name: 'special-angles', component: () => import('../views/SpecialAnglesView.vue'), meta: { label: 'Special Angles' } },
+  // The sphutas and the Greek lots are tabs of the Special Angles page.
+  { path: '/sphutas', redirect: '/special-angles' },
+  { path: '/greek-lots', redirect: { path: '/special-angles', query: { tab: 'lots' } } },
   { path: '/pheno', name: 'pheno', component: () => import('../views/PhenoView.vue'), meta: { label: 'Phenomena' } },
   { path: '/aspects', name: 'aspects', component: () => import('../views/AspectsView.vue'), meta: { label: 'Aspects' } },
-  { path: '/bulk', name: 'bulk', component: () => import('../views/BulkView.vue'), meta: { label: 'Bulk' } },
+  { path: '/bulk', name: 'bulk', component: () => import('../views/BulkView.vue'), meta: { label: 'Bulk Calculations' } },
   { path: '/bodies', name: 'bodies', component: () => import('../views/BodiesView.vue'), meta: { label: 'Bodies' } },
   { path: '/stars', name: 'stars', component: () => import('../views/StarsView.vue'), meta: { label: 'Named Stars' } },
   { path: '/settings', name: 'settings', component: () => import('../views/SettingsView.vue'), meta: { label: 'Settings' } },

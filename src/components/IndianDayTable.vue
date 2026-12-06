@@ -1,22 +1,17 @@
 <script setup lang="ts">
-import RunButton from '../components/RunButton.vue'
 import { computed } from 'vue'
-import { useEndpoint } from '../api/useEndpoint'
-import { momentParams, useMomentForm } from '../lib/queryForms'
-import MomentFields from '../components/MomentFields.vue'
-import LocationFields from '../components/LocationFields.vue'
-import UtcTime from '../components/UtcTime.vue'
-import ResultPanel from '../components/ResultPanel.vue'
-import { usePreferencesStore } from '../stores/preferences'
+import UtcTime from './UtcTime.vue'
 import { useTimeBasis } from '../lib/timeBasis'
 import { formatDuration, formatDurationWords, formatPercent, round } from '../lib/format'
 import type { GeoJson, Moment } from '../api/types'
 
-const moment = useMomentForm()
-const prefs = usePreferencesStore()
+/**
+ * The sunrise-to-sunrise day of `/indian-day` as a table: the moment in ghatis, vighatis and
+ * liptas and in muhurtas, then the day's bounds and lengths.
+ */
 const basis = useTimeBasis()
 
-interface IndianDayResult {
+export interface IndianDayResult {
   date: unknown
   geo: GeoJson
   rise: Moment
@@ -37,7 +32,7 @@ interface IndianDayResult {
   display: string
 }
 
-const { data, error, loading, run, lastUrl } = useEndpoint<IndianDayResult>('/indian-day')
+const props = defineProps<{ result: IndianDayResult }>()
 
 /** The API's day kinds in plain words; an unknown kind shows as it came. */
 const KIND_LABELS: Record<string, string> = {
@@ -70,8 +65,7 @@ interface DayRow {
 }
 
 const rows = computed<DayRow[]>(() => {
-  const res = data.value
-  if (!res) return []
+  const res = props.result
   const row = (key: string, value: unknown, duration: number | null = null, hint = '', parts: UnitPart[] = []): DayRow => ({
     key,
     value,
@@ -134,53 +128,35 @@ const rows = computed<DayRow[]>(() => {
     row('Weekday', res.weekday),
   ]
 })
-
-function submit() {
-  run({ ...momentParams(moment), loc: prefs.loc })
-}
 </script>
 
 <template>
-  <section class="view-page view-indian-day">
-  <p class="view-subtitle subtitle">The sunrise-to-sunrise day containing the date, with ghati/vighati time units.</p>
-
-  <div class="view-form box horizontal-form">
-    <MomentFields :form="moment" />
-    <LocationFields />
-    <RunButton :loading="loading" @click="submit" />
-  </div>
-
-  <ResultPanel :data="data" :error="error" :loading="loading" :last-url="lastUrl">
-    <template #default>
-      <b-table :data="rows" striped narrowed>
-        <b-table-column field="key" label="Field" v-slot="props">
-          <span v-if="props.row.parts.length" class="indian-day-units">
-            <template v-for="(part, index) in props.row.parts" :key="part.name">
-              <span v-if="index" class="indian-day-separator">{{ props.row.separator ?? ':' }}</span>
-              <b-tooltip class="indian-day-unit" :label="part.hint" position="is-right">{{ part.name }}</b-tooltip>
-            </template>
-          </span>
-          <b-tooltip v-else-if="props.row.hint" class="indian-day-unit" :label="props.row.hint" position="is-right">{{ props.row.key }}</b-tooltip>
-          <template v-else>{{ props.row.key }}</template>
-        </b-table-column>
-        <b-table-column field="value" label="Value" v-slot="props">
-          <span v-if="props.row.parts.length" class="indian-day-units">
-            <b-tooltip v-if="props.row.phase" class="indian-day-phase" :class="`is-${props.row.phase}`" :label="props.row.phase === 'day' ? 'Daytime' : 'Night-time'">{{ props.row.phase === 'day' ? '☀︎' : '☾' }}</b-tooltip>
-            <template v-for="(part, index) in props.row.parts" :key="part.name">
-              <span v-if="index" class="indian-day-separator">{{ props.row.separator ?? ':' }}</span>
-              <b-tooltip class="indian-day-unit-value" :label="part.hint">
-                <span class="indian-day-unit-number" :class="`indian-day-${part.slug}`">
-                  <span :class="`indian-day-${part.slug}-whole`">{{ part.whole }}</span><span v-if="part.decimals" :class="`indian-day-${part.slug}-decimals`">{{ part.decimals }}</span>
-                </span>
-              </b-tooltip>
-            </template>
-          </span>
-          <UtcTime v-else-if="typeof props.row.value === 'object'" :value="props.row.value" />
-          <template v-else>{{ props.row.value }}</template>
-        </b-table-column>
-        <b-table-column field="duration" label="Duration" numeric cell-class="indian-day-duration" v-slot="props">{{ props.row.duration }}</b-table-column>
-      </b-table>
-    </template>
-  </ResultPanel>
-  </section>
+  <b-table :data="rows" striped narrowed>
+    <b-table-column field="key" label="Field" v-slot="cell">
+      <span v-if="cell.row.parts.length" class="indian-day-units">
+        <template v-for="(part, index) in cell.row.parts" :key="part.name">
+          <span v-if="index" class="indian-day-separator">{{ cell.row.separator ?? ':' }}</span>
+          <b-tooltip class="indian-day-unit" :label="part.hint" position="is-right">{{ part.name }}</b-tooltip>
+        </template>
+      </span>
+      <b-tooltip v-else-if="cell.row.hint" class="indian-day-unit" :label="cell.row.hint" position="is-right">{{ cell.row.key }}</b-tooltip>
+      <template v-else>{{ cell.row.key }}</template>
+    </b-table-column>
+    <b-table-column field="value" label="Value" v-slot="cell">
+      <span v-if="cell.row.parts.length" class="indian-day-units">
+        <b-tooltip v-if="cell.row.phase" class="indian-day-phase" :class="`is-${cell.row.phase}`" :label="cell.row.phase === 'day' ? 'Daytime' : 'Night-time'">{{ cell.row.phase === 'day' ? '☀︎' : '☾' }}</b-tooltip>
+        <template v-for="(part, index) in cell.row.parts" :key="part.name">
+          <span v-if="index" class="indian-day-separator">{{ cell.row.separator ?? ':' }}</span>
+          <b-tooltip class="indian-day-unit-value" :label="part.hint">
+            <span class="indian-day-unit-number" :class="`indian-day-${part.slug}`">
+              <span :class="`indian-day-${part.slug}-whole`">{{ part.whole }}</span><span v-if="part.decimals" :class="`indian-day-${part.slug}-decimals`">{{ part.decimals }}</span>
+            </span>
+          </b-tooltip>
+        </template>
+      </span>
+      <UtcTime v-else-if="typeof cell.row.value === 'object'" :value="cell.row.value" />
+      <template v-else>{{ cell.row.value }}</template>
+    </b-table-column>
+    <b-table-column field="duration" label="Duration" numeric cell-class="indian-day-duration" v-slot="cell">{{ cell.row.duration }}</b-table-column>
+  </b-table>
 </template>
