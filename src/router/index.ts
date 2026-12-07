@@ -21,13 +21,13 @@ const routes = [
   // The Angles page showed the same points as Ascendant.
   { path: '/angles', redirect: { path: '/houses', query: { tab: 'points' } } },
   { path: '/houses', name: 'houses', component: () => import('../views/HousesView.vue'), meta: { label: 'Houses and Points' } },
-  { path: '/ayanamsha', name: 'ayanamsha', component: () => import('../views/AyanamshaView.vue'), meta: { label: 'Ayanamsha' } },
+  { path: '/ayanamsha', name: 'ayanamsha', component: () => import('../views/AyanamshaView.vue'), meta: { label: 'Ayanāṃśa Systems' } },
   { path: '/rise-set', name: 'rise-set', component: () => import('../views/RiseSetView.vue'), meta: { label: 'Rise and Set' } },
   // Rise / Set by Day and the animation of the paths are tabs of the Rise / Set page.
   { path: '/rise-sets', redirect: { path: '/rise-set', query: { tab: 'days' } } },
   { path: '/rise-set-events', redirect: '/rise-set' },
-  { path: '/transposed-positions', name: 'transposed-positions', component: () => import('../views/TransposedPositionsView.vue'), meta: { label: 'Transposed Positions and Transits' } },
-  // Transposed Transits is a tab of the Transposed Positions and Transits page.
+  { path: '/transposed-positions', name: 'transposed-positions', component: () => import('../views/TransposedPositionsView.vue'), meta: { label: 'Transposition' } },
+  // Transposed Transits is a tab of the Transposition page.
   { path: '/transposed-transits', redirect: { path: '/transposed-positions', query: { tab: 'transits' } } },
   { path: '/stations', name: 'stations', component: () => import('../views/StationsView.vue'), meta: { label: 'Stations' } },
   { path: '/moon-phases', name: 'moon-phases', component: () => import('../views/MoonPhasesView.vue'), meta: { label: 'Moon Phases and Tithis' } },

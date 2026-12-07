@@ -94,7 +94,7 @@
  *                   .moon-cycle-horizon, .moon-cycle-compass, .moon-cycle-trail, .moon-cycle-line (.is-played),
  *                   .moon-cycle-handle);
  *                   .rise-set-tabs (Rise and Set: the Sun and Moon Paths, Rise / Set, By Day and Indian Day panes);
- *                   .transposed-tabs (Transposed Positions and Transits: the Positions and Transits panes);
+ *                   .transposed-tabs (Transposition: the Positions and Transits panes);
  *                   .nakshatra-tabs (Nakshatras: the Nakshatras and Timeline panes);
  *                   .special-angles-tabs (Special Angles: the Sphutas and Greek Lots panes), .lots-table (the Greek lots;
  *                   rows are tr.lot-<key>);
@@ -1536,13 +1536,13 @@
   margin-top: 1rem;
 }
 
-/* Longitude timeline: one column per body. A retrograde longitude is marked. */
+/* Longitude timeline: one column per body. A retrograde longitude is in italics, with ℞ after it. */
 #app .longitude-timeline-table td {
   white-space: nowrap;
 }
 
 #app .longitude-timeline-table .is-retrograde {
-  color: var(--acw-accent-2);
+  font-style: italic;
 }
 
 /* ---- Symbols of the signs and bodies ---- */
