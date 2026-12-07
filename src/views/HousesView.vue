@@ -22,15 +22,15 @@ import { usePreferencesStore } from '../stores/preferences'
 import type { Angles, AyanamshaValue, GeoJson, HouseSet } from '../api/types'
 
 /**
- * The houses of a moment and place, and its chart points, in three panes of one result: the
- * cusps of each system under a line of the points, a dial that shows one system at a time,
- * and the points on their own with the ascendant at the head. The houses endpoint gives both, so both panes share its answer.
+ * The houses of a moment and place, and its chart points, in three panes of one result: a
+ * dial that shows one system at a time (the first, shown by default), the cusps of each
+ * system under a line of the points, and the points on their own with the ascendant at the head. The houses endpoint gives both, so both panes share its answer.
  * Choosing a tab sends the query, unless the answer to that very query is already kept: see
  * `RunMode` in `useEndpoint`.
  */
 const TABS = [
-  { key: 'houses', label: 'Houses', icon: 'view-dashboard-outline' },
   { key: 'dial', label: 'House Dial', icon: 'chart-donut' },
+  { key: 'houses', label: 'Houses', icon: 'view-dashboard-outline' },
   { key: 'points', label: 'Sky Points', icon: 'arrow-up-bold-circle-outline' },
 ]
 const route = useRoute()
@@ -123,6 +123,14 @@ function submit() {
 
   <b-tabs v-model="activeTab" size="is-small" :animated="false" class="rise-sets-tabs houses-tabs">
     <b-tab-item :label="TABS[0]!.label" :icon="TABS[0]!.icon">
+      <ResultPanel :data="data" :error="error" :loading="loading" :last-url="lastUrl">
+        <template #default="{ data: res }">
+          <p class="result-summary">Cusps are {{ applied ? `sidereal (${ayanamshaLabel(applied.name)})` : 'tropical' }}</p>
+          <HouseDial :sets="(res as HousesResult).sets" :ascendant="(res as HousesResult).angles.ascendant - shift" :mc="(res as HousesResult).angles.mc - shift" />
+        </template>
+      </ResultPanel>
+    </b-tab-item>
+    <b-tab-item :label="TABS[1]!.label" :icon="TABS[1]!.icon">
   <ResultPanel :data="data" :error="error" :loading="loading" :last-url="lastUrl">
     <template #default="{ data: res }">
       <PointsList :points="(res as HousesResult).angles" :ayanamsha="applied" />
@@ -155,14 +163,6 @@ function submit() {
       </p>
     </template>
   </ResultPanel>
-    </b-tab-item>
-    <b-tab-item :label="TABS[1]!.label" :icon="TABS[1]!.icon">
-      <ResultPanel :data="data" :error="error" :loading="loading" :last-url="lastUrl">
-        <template #default="{ data: res }">
-          <p class="result-summary">Cusps are {{ applied ? `sidereal (${ayanamshaLabel(applied.name)})` : 'tropical' }}</p>
-          <HouseDial :sets="(res as HousesResult).sets" :ascendant="(res as HousesResult).angles.ascendant - shift" :mc="(res as HousesResult).angles.mc - shift" />
-        </template>
-      </ResultPanel>
     </b-tab-item>
     <b-tab-item :label="TABS[2]!.label" :icon="TABS[2]!.icon">
       <ResultPanel :data="data" :error="error" :loading="loading" :last-url="lastUrl">

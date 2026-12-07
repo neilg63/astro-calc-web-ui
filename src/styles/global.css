@@ -54,7 +54,7 @@
  *                   .sky-chart-sun-path; .sky-chart-compass, .sky-chart-scale, .sky-chart-sign; each body is
  *                   g.sky-chart-body.body-<key>, .is-up or .is-down, .is-picked, holding .sky-chart-dot, -label and -hit),
  *                   .sky-chart-caption, .sky-chart-legend (.sky-chart-key.is-up / .is-down),
- *                   .houses-tabs (Houses and Points: the Houses pane, the House Dial pane, then the Sky Points pane headed by
+ *                   .houses-tabs (Houses and Points: the House Dial pane, the Houses pane, then the Sky Points pane headed by
  *                   .houses-ascendant), .house-dial (the dial: .is-sectors for the 36 Gauquelin sectors), .house-dial-chart
  *                   (.house-dial-ring, .is-tick; .house-dial-sign; g.house-dial-angle for AC, DC, MC and IC; each house is
  *                   g.house-dial-house, .is-angular and .is-odd, holding .house-dial-wedge, -cusp and -number;
