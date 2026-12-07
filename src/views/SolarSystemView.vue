@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ControlPanel from '../components/ControlPanel.vue'
 import { usePerPage } from '../lib/paging'
 import RowsPerPage from '../components/RowsPerPage.vue'
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
@@ -357,11 +358,8 @@ const perPage = usePerPage()
 
 <template>
   <section class="view-page view-solar-system">
-    <p class="view-subtitle subtitle">
-      The planets and the Moon as they orbit the Sun, and where each is seen from the Earth: heliocentric and geocentric positions on the tropical zodiac, one a day for up to twenty years from the start date.
-    </p>
 
-    <div class="view-form box horizontal-form">
+    <ControlPanel>
       <MomentFields :form="moment" label="Start" />
       <b-field class="span-years" :label="`Years: ${form.years}`">
         <b-slider v-model="form.years" size="is-small" :min="MIN_YEARS" :max="MAX_YEARS" :step="1" :tooltip="false" rounded aria-label="Number of years">
@@ -369,7 +367,11 @@ const perPage = usePerPage()
         </b-slider>
       </b-field>
       <RunButton :loading="loading" @click="submit" />
-    </div>
+    </ControlPanel>
+
+    <p class="view-subtitle subtitle">
+      The planets and the Moon as they orbit the Sun, and where each is seen from the Earth: heliocentric and geocentric positions on the tropical zodiac, one a day for up to twenty years from the start date.
+    </p>
 
     <ResultPanel :data="data" :error="error" :loading="loading" :last-url="lastUrl">
       <template #default>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ControlPanel from '../components/ControlPanel.vue'
 import { ayanamshaApplies, useAyanamshaKey } from '../lib/queryForms'
 import { withBodySymbol } from '../lib/bodies'
 import GlyphText from '../components/GlyphText.vue'
@@ -111,9 +112,8 @@ function submit() {
 
 <template>
   <section class="view-page view-longitude-timeline">
-    <p class="view-subtitle subtitle">Ecliptic longitudes over time: the bodies moving round the zodiac wheel, and side by side in a table. A retrograde longitude is marked ℞.</p>
 
-    <div class="view-form box horizontal-form">
+    <ControlPanel>
       <BodySelect v-model="form.bodies" :perspective="view.ps" />
       <MomentFields :form="moment" label="Start" />
       <ViewFields :form="view" hide-cs />
@@ -131,7 +131,9 @@ function submit() {
       </b-field>
       <AyanamshaSelect v-if="ayanamshaApplies(view.ps)" v-model="aya" />
       <RunButton :loading="loading" @click="submit" />
-    </div>
+    </ControlPanel>
+
+    <p class="view-subtitle subtitle">Ecliptic longitudes over time: the bodies moving round the zodiac wheel, and side by side in a table. A retrograde longitude is marked ℞.</p>
 
     <ResultPanel :data="data" :error="error" :loading="loading" :last-url="lastUrl">
       <template #default="{ data: res }">

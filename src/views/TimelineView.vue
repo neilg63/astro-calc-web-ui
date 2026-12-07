@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ControlPanel from '../components/ControlPanel.vue'
 import { usePerPage } from '../lib/paging'
 import RowsPerPage from '../components/RowsPerPage.vue'
 import { withBodySymbol } from '../lib/bodies'
@@ -102,9 +103,8 @@ const perPage = usePerPage()
 
 <template>
   <section class="view-page view-timeline">
-  <p class="view-subtitle subtitle">A series of positions over time, sampled a set number of times a day over a span of days or years.</p>
 
-  <div class="view-form box horizontal-form">
+  <ControlPanel>
     <BodySelect v-model="bodies.keys" :perspective="view.ps" />
     <MomentFields :form="moment" label="Start" />
     <ViewFields :form="view" />
@@ -122,7 +122,9 @@ const perPage = usePerPage()
       <PerDaySelect v-model="span.pd" />
     </b-field>
     <RunButton :loading="loading" @click="submit" />
-  </div>
+  </ControlPanel>
+
+  <p class="view-subtitle subtitle">A series of positions over time, sampled a set number of times a day over a span of days or years.</p>
 
   <ResultPanel :data="data" :error="error" :loading="loading" :last-url="lastUrl">
     <template #default>

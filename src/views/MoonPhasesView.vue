@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ControlPanel from '../components/ControlPanel.vue'
 import RunButton from '../components/RunButton.vue'
 import { computed, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -18,16 +19,17 @@ import { MOON_PHASES, phaseNumber } from '../lib/moonPhases'
 import type { GeoJson, KaranaEntry, KaranaInfo, Moment, MoonPhaseEntry, TithiEntry, TithiInfo } from '../api/types'
 
 /**
- * The Moon's month in four panes: its principal phases, the thirty tithis, the sixty karanas
- * (half tithis, on whose boundaries all four phases fall) and an animation of the cycle.
+ * The Moon's month in four panes: an animation of the cycle (the first, shown by default), its
+ * principal phases, the thirty tithis and the sixty karanas (half tithis, on whose boundaries
+ * all four phases fall).
  * Choosing a tab sends its query, unless the answer to that very query is already kept: see
  * `RunMode` in `useEndpoint`.
  */
 const TABS = [
+  { key: 'cycle', label: 'Moon Cycle', icon: 'play-circle-outline' },
   { key: 'phases', label: 'Moon Phases', icon: 'moon-waning-crescent' },
   { key: 'tithis', label: 'Tithis', icon: 'moon-waxing-gibbous' },
   { key: 'karanas', label: 'Karanas', icon: 'circle-half-full' },
-  { key: 'cycle', label: 'Moon Cycle', icon: 'play-circle-outline' },
 ] as const
 type TabKey = (typeof TABS)[number]['key']
 
@@ -261,7 +263,7 @@ function submit() {
 
 <template>
   <section class="view-page view-moon-phases">
-    <div class="view-form box horizontal-form">
+    <ControlPanel>
       <MomentFields :form="moment" />
       <RangeEndFields v-if="tab !== 'cycle'" :form="rangeEnd" />
       <b-field v-if="tab !== 'cycle'" grouped group-multiline>
@@ -277,10 +279,22 @@ function submit() {
       </b-field>
       <LocationFields v-if="tab === 'cycle' || (tab === 'phases' && opts.ps === 'topo')" />
       <RunButton ref="runButton" :loading="loading" @click="submit" />
-    </div>
+    </ControlPanel>
 
     <b-tabs v-model="activeTab" size="is-small" :animated="false" class="rise-sets-tabs moon-tabs">
       <b-tab-item :label="TABS[0].label" :icon="TABS[0].icon">
+        <p class="view-subtitle subtitle">
+          {{ CYCLE_DAYS }} days of the Moon from the moment: its lit face, its place in the zodiac against the Sun's, and both in the sky of the place chosen.
+          Drag the line at the foot to move through the span.
+        </p>
+        <ResultPanel :data="cycle" :error="cycleError" :loading="cycleLoading" :last-url="skyQuery.lastUrl.value">
+          <template #default>
+            <MoonCycle v-if="cycle" :hor="cycle.hor" :ecl="cycle.ecl" :phases="cycle.phases" :tithis="cycle.tithis" :active="tab === 'cycle'" />
+          </template>
+        </ResultPanel>
+      </b-tab-item>
+
+      <b-tab-item :label="TABS[1].label" :icon="TABS[1].icon">
         <ResultPanel :data="phasesQuery.data.value" :error="phasesQuery.error.value" :loading="phasesQuery.loading.value" :last-url="phasesQuery.lastUrl.value">
           <template #default>
             <p v-if="atMoment" class="mb-2">
@@ -302,7 +316,7 @@ function submit() {
         </ResultPanel>
       </b-tab-item>
 
-      <b-tab-item v-for="pane in [TABS[1], TABS[2]]" :key="pane.key" :label="pane.label" :icon="pane.icon">
+      <b-tab-item v-for="pane in [TABS[2], TABS[3]]" :key="pane.key" :label="pane.label" :icon="pane.icon">
         <p class="view-subtitle subtitle">
           <template v-if="pane.key === 'tithis'">The lunar days of the Indian calendar: thirty 12° steps of the Moon's elongation from the Sun.</template>
           <template v-else>The sixty half tithis, 6° steps of the Moon's elongation from the Sun: all four Moon phases fall on their boundaries.</template>
@@ -348,18 +362,6 @@ function submit() {
                 </span>
               </b-table-column>
             </b-table>
-          </template>
-        </ResultPanel>
-      </b-tab-item>
-
-      <b-tab-item :label="TABS[3].label" :icon="TABS[3].icon">
-        <p class="view-subtitle subtitle">
-          {{ CYCLE_DAYS }} days of the Moon from the moment: its lit face, its place in the zodiac against the Sun's, and both in the sky of the place chosen.
-          Drag the line at the foot to move through the span.
-        </p>
-        <ResultPanel :data="cycle" :error="cycleError" :loading="cycleLoading" :last-url="skyQuery.lastUrl.value">
-          <template #default>
-            <MoonCycle v-if="cycle" :hor="cycle.hor" :ecl="cycle.ecl" :phases="cycle.phases" :tithis="cycle.tithis" :active="tab === 'cycle'" />
           </template>
         </ResultPanel>
       </b-tab-item>

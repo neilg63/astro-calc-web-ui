@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ControlPanel from '../components/ControlPanel.vue'
 import { usePerPage } from '../lib/paging'
 import RowsPerPage from '../components/RowsPerPage.vue'
 import { withBodySymbol } from '../lib/bodies'
@@ -139,9 +140,8 @@ const perPage = usePerPage()
 
 <template>
   <section class="view-page view-stations">
-  <p class="view-subtitle subtitle">Each body's retrograde and direct stations around a moment, with its speed at the start of the listing.</p>
 
-  <div class="view-form box horizontal-form">
+  <ControlPanel>
     <BodySelect v-model="bodies.keys" />
     <MomentFields :form="moment" />
     <b-field class="listing-fields" label="Listing" grouped group-multiline>
@@ -178,7 +178,9 @@ const perPage = usePerPage()
       </b-field>
     </b-field>
     <RunButton :loading="loading" @click="submit" />
-  </div>
+  </ControlPanel>
+
+  <p class="view-subtitle subtitle">Each body's retrograde and direct stations around a moment, with its speed at the start of the listing.</p>
 
   <ResultPanel :data="data" :error="error" :loading="loading" :last-url="lastUrl">
     <template #default>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ControlPanel from '../components/ControlPanel.vue'
 import RunButton from '../components/RunButton.vue'
 import { ayanamshaLabel, orderAyanamshas } from '../lib/zodiac'
 import { ref } from 'vue'
@@ -28,11 +29,11 @@ function submit() {
 
 <template>
   <section class="view-page view-ayanamsha">
-  <div class="view-form box horizontal-form">
+  <ControlPanel>
     <MomentFields :form="moment" />
     <AyanamshaFields v-model="selection" empty-label="All" />
     <RunButton :loading="loading" @click="submit" />
-  </div>
+  </ControlPanel>
 
   <ResultPanel :data="data" :error="error" :loading="loading" :last-url="lastUrl">
     <template #default="{ data: res }">

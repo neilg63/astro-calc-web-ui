@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ControlPanel from '../components/ControlPanel.vue'
 import { computed, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useEndpoint } from '../api/useEndpoint'
@@ -28,12 +29,13 @@ import type { Angles, AyanamshaValue, BodyPosition, ExtendedBodyPosition, GeoJso
  * coordinate system (the default tab), and extended positions in all three systems. The
  * extended positions have one table tab, whose header buttons show or hide the speeds and
  * the phenomena of each body, and three drawings: the ecliptic band, the whole-sky dome and
- * the horizon panorama. One form serves every tab:
+ * the horizon panorama. The last tab lists the phenomena alone, from their own endpoint, for
+ * the bodies and the moment only. One form serves every tab:
  * the bodies, the moment, the perspective and the place. Each tab is a pane holding its own
  * results. Choosing a tab sends its query, unless the answer to that very query is already
  * kept: see `RunMode` in `useEndpoint`.
  */
-type Mode = 'positions' | 'extended' | 'ecliptic_band' | 'dome' | 'panorama'
+type Mode = 'positions' | 'extended' | 'ecliptic_band' | 'dome' | 'panorama' | 'phenomena'
 
 const TABS: { mode: Mode; label: string; icon: string; blurb: string }[] = [
   { mode: 'positions', label: 'Positions', icon: 'map-marker-multiple', blurb: "Several bodies at one moment, in one coordinate system. From a place on the Earth's surface the ascendant leads the list." },
@@ -41,6 +43,7 @@ const TABS: { mode: Mode; label: string; icon: string; blurb: string }[] = [
   { mode: 'ecliptic_band', label: 'Ecliptic Band', icon: 'chart-scatter-plot', blurb: 'The bodies along the zodiac, ecliptic longitude against latitude, from the extended positions.' },
   { mode: 'dome', label: 'Sky Dome', icon: 'weather-night', blurb: 'The bodies on the whole sky, by azimuth and altitude, from the extended positions. This needs a place on the Earth.' },
   { mode: 'panorama', label: 'Horizon Panorama', icon: 'image-filter-hdr', blurb: 'The bodies round the horizon, azimuth against altitude, from the extended positions. This needs a place on the Earth.' },
+  { mode: 'phenomena', label: 'Phenomena', icon: 'telescope', blurb: 'Phase, elongation, apparent diameter and magnitude of each body.' },
 ]
 /** The three drawings of the same query. */
 const CHART_TABS: { mode: Mode; label: string; icon: string; view: 'dome' | 'panorama' | 'ecliptic' }[] = [
@@ -69,8 +72,10 @@ const blurb = computed(() => TABS[activeTab.value]!.blurb)
 const moment = useMomentForm()
 const view = useViewForm()
 const form = reactive({ bodies: [...CORE_BODY_KEYS], paired: false })
-/** Every tab but the first shows the extended positions. */
-const isExtended = computed(() => activeTab.value >= 1)
+/** The last tab lists the phenomena, which depend on the bodies and the moment alone. */
+const isPhenomena = computed(() => mode.value === 'phenomena')
+/** Every tab between the first and the last shows the extended positions. */
+const isExtended = computed(() => activeTab.value >= 1 && !isPhenomena.value)
 // Positions can list several ayanamshas beside tropical longitudes; the extended positions take one.
 const ayaChoice = useAyanamshaChoice(() => view.ps)
 const ayaKey = useAyanamshaKey(() => view.ps)
@@ -234,16 +239,25 @@ const extendedColumns = computed<ExtendedColumn[]>(() => {
   ]
 })
 
+// ---- Phenomena ----
+interface PhenoResult {
+  date: unknown
+  bodies: PhenoEntry[]
+}
+const pheno = useEndpoint<PhenoResult>('/pheno')
+
 /** The button that sends the query, so that choosing a tab can press it. */
 const runButton = ref<InstanceType<typeof RunButton> | null>(null)
 // Choosing a tab shows the kept answer to its query, or asks where there is none. After the
 // form has redrawn for the tab, so that the query is the new tab's own.
 watch(mode, () => runButton.value?.send('kept'), { flush: 'post' })
 
-const loading = computed(() => positions.loading.value || extended.loading.value)
+const loading = computed(() => positions.loading.value || extended.loading.value || pheno.loading.value)
 
 function submit() {
-  if (isExtended.value) {
+  if (isPhenomena.value) {
+    pheno.run({ bodies: form.bodies, ...momentParams(moment) })
+  } else if (isExtended.value) {
     extended.run({
       // A paired request is resolved as topocentric, so the ascendant leads the list.
       bodies: positionBodies(form.bodies, paired.value ? 'topo' : view.ps),
@@ -269,13 +283,12 @@ function submit() {
 
 <template>
   <section class="view-page view-positions" :class="`is-${mode}`">
-    <p class="view-subtitle subtitle">{{ blurb }}</p>
 
-    <div class="view-form box horizontal-form">
+    <ControlPanel>
       <BodySelect v-model="form.bodies" :perspective="view.ps" />
       <MomentFields :form="moment" />
-      <ViewFields :form="view" :hide-cs="mode !== 'positions'" :location-required="isExtended && onEarth" />
-      <template v-if="ayanamshaApplies(view.ps)">
+      <ViewFields v-if="!isPhenomena" :form="view" :hide-cs="mode !== 'positions'" :location-required="isExtended && onEarth" />
+      <template v-if="!isPhenomena && ayanamshaApplies(view.ps)">
         <AyanamshaFields v-if="mode === 'positions'" v-model="ayaChoice" show-sidereal />
         <AyanamshaSelect v-else v-model="ayaKey" />
       </template>
@@ -283,7 +296,9 @@ function submit() {
         <b-checkbox v-if="canPair" class="paired-views-toggle" size="is-small" v-model="form.paired" title="Each body is given twice: from the centre of the Earth and from your place">Geocentric and topocentric together</b-checkbox>
       </b-field>
       <RunButton ref="runButton" :loading="loading" @click="submit" />
-    </div>
+    </ControlPanel>
+
+    <p class="view-subtitle subtitle">{{ blurb }}</p>
 
     <b-tabs v-model="activeTab" size="is-small" :animated="false" class="rise-sets-tabs positions-tabs">
       <b-tab-item :label="TABS[0]!.label" :icon="TABS[0]!.icon">
@@ -362,6 +377,20 @@ function submit() {
         <ResultPanel :data="extended.data.value" :error="extended.error.value" :loading="extended.loading.value" :last-url="extended.lastUrl.value">
           <template #default="{ data: res }">
             <SkyChart v-if="mode === tab.mode" :bodies="chartBodies" :view="tab.view" :name-of="bodyName" :terrestrial="isTerrestrial(isPaired ? 'topo' : (res as ExtendedResult).ps)" :azimuth-from-north="(res as ExtendedResult).ps === 'local'" />
+          </template>
+        </ResultPanel>
+      </b-tab-item>
+      <b-tab-item :label="TABS[5]!.label" :icon="TABS[5]!.icon">
+        <ResultPanel :data="pheno.data.value" :error="pheno.error.value" :loading="pheno.loading.value" :last-url="pheno.lastUrl.value">
+          <template #default="{ data: res }">
+            <b-table :data="(res as PhenoResult).bodies" striped narrowed class="phenomena-table">
+              <b-table-column field="key" label="Body" v-slot="props"><BodyKey :value="props.row.key" /></b-table-column>
+              <b-table-column field="phase_angle" label="Phase angle" v-slot="props">{{ round(props.row.phase_angle) }}</b-table-column>
+              <b-table-column field="illuminated" label="Illuminated" v-slot="props">{{ formatPercent(props.row.illuminated, 1) }}</b-table-column>
+              <b-table-column field="elongation" label="Elongation" v-slot="props">{{ round(props.row.elongation) }}</b-table-column>
+              <b-table-column field="diameter" label="Diameter (arcsec)" v-slot="props">{{ round(props.row.diameter, 4) }}</b-table-column>
+              <b-table-column field="magnitude" label="Magnitude" v-slot="props">{{ props.row.magnitude ?? '—' }}</b-table-column>
+            </b-table>
           </template>
         </ResultPanel>
       </b-tab-item>

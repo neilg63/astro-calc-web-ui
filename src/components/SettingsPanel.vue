@@ -1,12 +1,19 @@
 <script setup lang="ts">
-import PerspectiveSelect from '../components/PerspectiveSelect.vue'
-import RowsPerPage from '../components/RowsPerPage.vue'
+import PerspectiveSelect from './PerspectiveSelect.vue'
+import RowsPerPage from './RowsPerPage.vue'
+import { computed } from 'vue'
 import { storeToRefs } from 'pinia'
+import { DATE_FORMATS, TIME_FORMATS, useDateFormat } from '../lib/dateFormat'
+import { currentJulianDay } from '../lib/julian-date'
 import { usePreferencesStore } from '../stores/preferences'
 import { useReferenceStore } from '../stores/reference'
 
 const prefs = usePreferencesStore()
-const { apiBase, cs, ps, defaultOrb, theme, autoRecalc } = storeToRefs(prefs)
+const { cs, ps, defaultOrb, theme, autoRecalc, dateFormat, timeFormat } = storeToRefs(prefs)
+
+/** A sample of the formats in force, so that a choice shows what it does. */
+const dates = useDateFormat()
+const sample = computed(() => dates.dateTime(currentJulianDay(), -new Date().getTimezoneOffset() * 60))
 
 const reference = useReferenceStore()
 const { loading: referenceLoading, error: referenceError } = storeToRefs(reference)
@@ -21,16 +28,11 @@ function resetPreferences() {
 </script>
 
 <template>
-  <section class="view-page view-settings">
-    <p class="view-subtitle subtitle">Preferences are saved to this browser's local storage.</p>
+  <section class="settings-panel">
+    <p class="settings-note help">Preferences are saved to this browser's local storage.</p>
 
-    <div class="settings-form view-form box">
+    <div class="settings-form">
       <div class="columns is-multiline">
-        <div class="column is-full">
-          <b-field horizontal label="API base URL">
-            <b-input v-model="apiBase" placeholder="https://astrocalc.multifaceted.info" size="is-small" />
-          </b-field>
-        </div>
         <div class="column is-half">
           <b-field horizontal label="Default orb (°)">
             <b-numberinput v-model="defaultOrb" step="any" :min="0.1" :controls="false" size="is-small" />
@@ -59,6 +61,23 @@ function resetPreferences() {
         </div>
         <div class="column is-half">
           <RowsPerPage horizontal />
+        </div>
+        <div class="column is-half">
+          <b-field class="date-format-setting" horizontal label="Preferred date format">
+            <b-select v-model="dateFormat" size="is-small" expanded>
+              <option v-for="f in DATE_FORMATS" :key="f.key" :value="f.key">{{ f.label }}</option>
+            </b-select>
+          </b-field>
+        </div>
+        <div class="column is-half">
+          <b-field class="time-format-setting" horizontal label="Time format">
+            <b-select v-model="timeFormat" size="is-small" expanded>
+              <option v-for="f in TIME_FORMATS" :key="f.key" :value="f.key">{{ f.label }}</option>
+            </b-select>
+          </b-field>
+        </div>
+        <div class="column is-full">
+          <p class="date-format-sample help">Local times are shown like this: <strong>{{ sample }}</strong>. UTC times, Julian Days and exports stay in the ISO form, 2026-12-07 19:34:05.</p>
         </div>
         <div class="column is-full">
           <b-field class="auto-recalc-setting" horizontal label="Recalculate" message="Off: a changed form is flagged and waits for the Calculate button. On: results are fetched again about a second after the last change.">

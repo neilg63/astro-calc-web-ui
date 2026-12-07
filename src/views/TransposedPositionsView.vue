@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ControlPanel from '../components/ControlPanel.vue'
 import BodyKey from '../components/BodyKey.vue'
 import RunButton from '../components/RunButton.vue'
 import { computed, reactive, ref, watch } from 'vue'
@@ -113,7 +114,7 @@ function submit() {
 
 <template>
   <section class="view-page view-transposed-positions">
-    <div class="view-form box horizontal-form">
+    <ControlPanel>
       <BodySelect v-model="form.bodies" />
       <MomentFields :form="moment" />
       <LocationFields />
@@ -136,7 +137,7 @@ function submit() {
         </b-field>
       </b-field>
       <RunButton ref="runButton" :loading="loading" @click="submit" />
-    </div>
+    </ControlPanel>
 
     <b-tabs v-model="activeTab" size="is-small" :animated="false" class="rise-sets-tabs transposed-tabs">
       <b-tab-item :label="TABS[0].label" :icon="TABS[0].icon">

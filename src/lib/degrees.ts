@@ -115,6 +115,22 @@ export function formatSignedDms(value: number): string {
   return `${sign}${Math.floor(total / ARCSECONDS_PER_DEGREE)}° ${Math.floor((total % ARCSECONDS_PER_DEGREE) / 60)}' ${total % 60}"`
 }
 
+/** An angle from the equator or the prime meridian as unsigned DMS: `56° 4' 18"`. */
+function unsignedDms(value: number): string {
+  const total = Math.round(Math.abs(value) * ARCSECONDS_PER_DEGREE)
+  return `${Math.floor(total / ARCSECONDS_PER_DEGREE)}° ${Math.floor((total % ARCSECONDS_PER_DEGREE) / 60)}' ${total % 60}"`
+}
+
+/** A geographic latitude as DMS with its hemisphere, never a minus sign: `56° 4' 18" N`. */
+export function formatLatitudeDms(lat: number): string {
+  return `${unsignedDms(lat)} ${lat < 0 ? 'S' : 'N'}`
+}
+
+/** A geographic longitude as DMS with its hemisphere, never a minus sign: `3° 27' 29" W`. */
+export function formatLongitudeDms(lng: number): string {
+  return `${unsignedDms(lng)} ${lng < 0 ? 'W' : 'E'}`
+}
+
 export function formatDecimalDegrees(value: number, decimals = 4): string {
   return `${value.toFixed(decimals)}°`
 }

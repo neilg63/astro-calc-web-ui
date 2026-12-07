@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ControlPanel from '../components/ControlPanel.vue'
 import { usePerPage } from '../lib/paging'
 import RowsPerPage from '../components/RowsPerPage.vue'
 import { useAyanamshaKey } from '../lib/queryForms'
@@ -205,9 +206,8 @@ const perPage = usePerPage()
 
 <template>
   <section class="view-page view-bulk">
-    <p class="view-subtitle subtitle">Charts and aspect searches over many records (POST), from JSON or a spreadsheet. Record dates are UTC unless an offset is given.</p>
 
-    <div class="view-form box horizontal-form">
+    <ControlPanel>
       <b-field label="Endpoint" label-position="on-border">
         <b-select size="is-small" v-model="form.kind">
           <option value="charts">Charts</option>
@@ -249,7 +249,9 @@ const perPage = usePerPage()
       </b-field>
       <SheetSource v-else ref="sheet" class="bulk-sheet" :kind="form.kind" />
       <RunButton no-preload :loading="loading" @click="submit" />
-    </div>
+    </ControlPanel>
+
+    <p class="view-subtitle subtitle">Charts and aspect searches over many records (POST), from JSON or a spreadsheet. Record dates are UTC unless an offset is given.</p>
 
     <b-notification v-if="parseError.message" type="is-danger" :closable="false">{{ parseError.message }}</b-notification>
 

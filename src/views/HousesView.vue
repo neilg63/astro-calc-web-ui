@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ControlPanel from '../components/ControlPanel.vue'
 import RunButton from '../components/RunButton.vue'
 import { computed, nextTick, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -112,13 +113,13 @@ function submit() {
 
 <template>
   <section class="view-page view-houses">
-  <div class="view-form box horizontal-form">
+  <ControlPanel>
     <MomentFields :form="moment" />
     <LocationFields />
     <HouseSystemSelect v-model="systems.codes" />
     <AyanamshaSelect v-model="aya" />
     <RunButton ref="runButton" :loading="loading" @click="submit" />
-  </div>
+  </ControlPanel>
 
   <b-tabs v-model="activeTab" size="is-small" :animated="false" class="rise-sets-tabs houses-tabs">
     <b-tab-item :label="TABS[0]!.label" :icon="TABS[0]!.icon">

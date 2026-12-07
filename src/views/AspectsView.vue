@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ControlPanel from '../components/ControlPanel.vue'
 import { usePerPage } from '../lib/paging'
 import RowsPerPage from '../components/RowsPerPage.vue'
 import BodyKey from '../components/BodyKey.vue'
@@ -52,16 +53,17 @@ const perPage = usePerPage()
 
 <template>
   <section class="view-page view-aspects">
-  <p class="view-subtitle subtitle">Every aspect between the selected bodies, by ecliptic longitude.</p>
 
-  <div class="view-form box horizontal-form">
+  <ControlPanel>
     <BodySelect v-model="bodies.keys" :perspective="ps.value" />
     <MomentFields :form="moment" />
     <PerspectiveSelect v-model="ps.value" :allow="ASPECT_PERSPECTIVES" />
     <LocationFields v-if="ps.value === 'topo'" />
     <AspectOrbsEditor v-model="aspects.defs" />
     <RunButton :loading="loading" @click="submit" />
-  </div>
+  </ControlPanel>
+
+  <p class="view-subtitle subtitle">Every aspect between the selected bodies, by ecliptic longitude.</p>
 
   <ResultPanel :data="data" :error="error" :loading="loading" :last-url="lastUrl">
     <template #default="{ data: res }">

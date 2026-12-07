@@ -3,6 +3,15 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import axios from 'axios'
 import { fetchZoneInfo, formatUtcOffset, lookupPlaces, MIN_PLACE_QUERY, type PlaceMatch, type ZoneInfo } from '../api/geotz'
 import { currentPlace, type PlaceTarget } from '../stores/preferences'
+import { useDateFormat } from '../lib/dateFormat'
+import { dateTimeStringToJul } from '../lib/julian-date'
+
+const dates = useDateFormat()
+/** The zone's local date-time, as the service gives it in ISO form, written as the settings ask. */
+function localText(iso: string): string {
+  const jd = dateTimeStringToJul(iso)
+  return jd === null ? iso.replace('T', ' ') : dates.dateTime(jd)
+}
 
 /** The moment whose local time is shown for the chosen place. */
 interface PlaceMoment {
@@ -123,7 +132,7 @@ const zoneLine = computed(() => {
   const info = zone.value
   if (!info || info.zone_name !== place.zone) return place.zone
   const byHand = props.target.tzManual && props.target.tzOffset !== null ? ` · set by hand to ${formatUtcOffset(props.target.tzOffset)}` : ''
-  return `${info.zone_name} · ${info.abbreviation} (${formatUtcOffset(info.gmt_offset)})${byHand} · local ${info.local_dt.replace('T', ' ')}`
+  return `${info.zone_name} · ${info.abbreviation} (${formatUtcOffset(info.gmt_offset)})${byHand} · local ${localText(info.local_dt)}`
 })
 
 onBeforeUnmount(() => {

@@ -1,7 +1,11 @@
 import { defineStore } from 'pinia'
+import type { DateFormatChoice, TimeFormatChoice } from '../lib/dateFormat'
 import type { PerspectiveKey } from '../lib/perspectives'
 
 const STORAGE_KEY = 'astro-calc-web-ui.preferences.v1'
+
+/** The astro-calc-api server the site talks to: `VITE_API_BASE` at build time, or the demo server. */
+export const API_BASE: string = import.meta.env.VITE_API_BASE || 'https://astrocalc.multifaceted.info'
 
 export interface AspectDef {
   angle: number
@@ -60,6 +64,7 @@ export interface HistoricChoice {
 }
 
 export interface PreferencesState {
+  /** The API server: set when the site is built (see `API_BASE`), never chosen by the user. */
   apiBase: string
   lat: number
   lng: number
@@ -74,6 +79,10 @@ export interface PreferencesState {
   times: 'utc' | 'local' | 'jd'
   /** Whether `times` was picked by the user; until then local time is shown when an offset is known. */
   timesChosen: boolean
+  /** How a local date is written: as the browser's locale has it, or one fixed order. */
+  dateFormat: DateFormatChoice
+  /** How a local clock time is written: as the locale has it, 24 hour or AM/PM. */
+  timeFormat: TimeFormatChoice
   tzOffsetHours: number
   /** The date-time last used, shared by every page and kept between visits. */
   moment: MomentChoice
@@ -92,16 +101,21 @@ export interface PreferencesState {
   defaultOrb: number
   /** Whether a page recalculates by itself, a moment after its form was last changed. */
   autoRecalc: boolean
+  /** Whether the control form at the head of each page is minimised to its one-line summary. */
+  formMinimised: boolean
   /** Rows on a page of a result table; a table of no more rows shows no pagination controls. */
   perPage: number
 }
 
-/** 2: the default perspective became topocentric. */
-const DEFAULTS_VERSION = 2
+/** 2: the default perspective became topocentric. 3: the default aspect orbs were halved. */
+const DEFAULTS_VERSION = 3
+
+/** The aspect orbs that were the defaults before version 3, as stored: `angle:orb`. */
+const OLD_DEFAULT_ASPECTS = '0:8,180:8,90:8,120:8,150:3,60:6'
 
 function defaults(): PreferencesState {
   return {
-    apiBase: 'https://astrocalc.multifaceted.info',
+    apiBase: API_BASE,
     lat: 51.5074,
     lng: -0.1278,
     alt: 100,
@@ -110,6 +124,8 @@ function defaults(): PreferencesState {
     tzManual: false,
     times: 'utc',
     timesChosen: false,
+    dateFormat: 'auto',
+    timeFormat: 'auto',
     tzOffsetHours: 0,
     moment: { mode: 'now', dt: '', jd: 2451545.0 },
     historic: { mode: 'dt', dt: '2000-01-01T12:00:00', jd: 2451545.0, lat: 51.5074, lng: -0.1278, alt: 100, place: null, tzOffset: null, tzManual: false },
@@ -121,15 +137,16 @@ function defaults(): PreferencesState {
     sidereal: false,
     houseSystems: ['W'],
     aspects: [
-      { angle: 0, orb: 8 },
-      { angle: 180, orb: 8 },
-      { angle: 90, orb: 8 },
-      { angle: 120, orb: 8 },
-      { angle: 150, orb: 3 },
-      { angle: 60, orb: 6 },
+      { angle: 0, orb: 4 },
+      { angle: 180, orb: 4 },
+      { angle: 90, orb: 4 },
+      { angle: 120, orb: 4 },
+      { angle: 150, orb: 2 },
+      { angle: 60, orb: 3 },
     ],
-    defaultOrb: 8,
+    defaultOrb: 4,
     autoRecalc: false,
+    formMinimised: false,
     perPage: 120,
   }
 }
@@ -149,7 +166,14 @@ export const usePreferencesStore = defineStore('preferences', {
     const saved = loadFromStorage()
     // Preferences stored under the old defaults hold the old default perspective, not a choice.
     if ((saved.defaultsVersion ?? 1) < 2 && saved.ps === 'geo') delete saved.ps
+    // Likewise the old default orbs: only values that are still exactly those defaults give way.
+    if ((saved.defaultsVersion ?? 1) < 3) {
+      if (saved.aspects?.map((a) => `${a.angle}:${a.orb}`).join() === OLD_DEFAULT_ASPECTS) delete saved.aspects
+      if (saved.defaultOrb === 8) delete saved.defaultOrb
+    }
     saved.defaultsVersion = DEFAULTS_VERSION
+    // The server is the build's, whatever an older version of the settings stored.
+    delete saved.apiBase
     // `moment` and `historic` are merged field by field so that stored preferences from before they existed still load.
     return { ...base, ...saved, moment: { ...base.moment, ...(saved.moment ?? {}) }, historic: { ...base.historic, ...(saved.historic ?? {}) } }
   },

@@ -2,10 +2,12 @@
 import { computed, onBeforeUnmount, onMounted } from 'vue'
 import { formatJd, momentJd, type JdDisplayMode, type MomentLike } from '../lib/format'
 import { shownTimes, useTimeBasis } from '../lib/timeBasis'
+import LocalDateTime from './LocalDateTime.vue'
 
 /**
- * A date-time shown as `YYYY-MM-DD hh:mm:ss`: UTC, local clock time at the stored location's
- * offset, or a Julian Day, following the app-wide choice unless `mode` fixes it. Its tooltip,
+ * A date-time: UTC as `YYYY-MM-DD hh:mm:ss`, local clock time at the stored location's offset
+ * in the locale's or the settings' form (see `LocalDateTime`), or a Julian Day, following the
+ * app-wide choice unless `mode` fixes it. Its tooltip,
  * in the style of the longitude tooltips, says which it is and gives the other forms.
  */
 const props = defineProps<{ value: MomentLike; mode?: JdDisplayMode }>()
@@ -32,6 +34,6 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <b-tooltip v-if="jd !== null" :label="tooltip" position="is-top" dashed class="utc-time has-time" :class="`is-${shown}`">{{ text }}</b-tooltip>
+  <b-tooltip v-if="jd !== null" :label="tooltip" position="is-top" dashed class="utc-time has-time" :class="`is-${shown}`"><LocalDateTime v-if="shown === 'local'" :value="jd" :offset="basis.offset.value ?? 0" /><template v-else>{{ text }}</template></b-tooltip>
   <span v-else class="utc-time">{{ text }}</span>
 </template>

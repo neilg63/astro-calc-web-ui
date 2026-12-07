@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ControlPanel from '../components/ControlPanel.vue'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useEndpoint } from '../api/useEndpoint'
@@ -147,7 +148,7 @@ function submit() {
 
 <template>
   <section class="view-page view-sphutas">
-    <div class="view-form box horizontal-form">
+    <ControlPanel>
       <MomentFields :form="moment" />
       <b-field v-if="tab === 'sphutas'" grouped group-multiline>
         <b-field class="ayanamsha-select" label="Ayanamsha" label-position="on-border">
@@ -159,7 +160,7 @@ function submit() {
       <AyanamshaSelect v-else v-model="lotsAya" />
       <LocationFields />
       <RunButton ref="runButton" :loading="loading" @click="submit" />
-    </div>
+    </ControlPanel>
 
     <b-tabs v-model="activeTab" size="is-small" :animated="false" class="rise-sets-tabs special-angles-tabs">
       <b-tab-item :label="TABS[0].label" :icon="TABS[0].icon">

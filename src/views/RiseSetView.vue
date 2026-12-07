@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ControlPanel from '../components/ControlPanel.vue'
 import BodyKey from '../components/BodyKey.vue'
 import RunButton from '../components/RunButton.vue'
 import { computed, reactive, ref, watch } from 'vue'
@@ -119,6 +120,9 @@ const runButton = ref<InstanceType<typeof RunButton> | null>(null)
 // Choosing a tab shows the kept answer, or asks where there is none.
 watch(activeTab, () => runButton.value?.send('kept'), { flush: 'post' })
 
+/** The bodies of the Sun and Moon Paths pane: its drawing has room for these two alone. */
+const PATH_BODIES = ['su', 'mo']
+
 function submit() {
   if (tab.value === 'indian') {
     indianQuery.run({ ...momentParams(moment), loc: prefs.loc })
@@ -131,14 +135,15 @@ function submit() {
   }
   const options = { disc: form.disc, refraction: form.refraction, twilight: form.twilight, hindu: form.hindu ? 1 : undefined }
   if (tab.value === 'days') daysQuery.run({ ...shared, days: form.days, pdays: form.pdays, ...options })
-  else pathsQuery.run({ ...shared, ...options, interval: form.interval === 'even' ? undefined : form.interval })
+  // The animation is of the Sun and the Moon only, whatever the other panes list.
+  else pathsQuery.run({ ...shared, bodies: PATH_BODIES, ...options, interval: form.interval === 'even' ? undefined : form.interval })
 }
 </script>
 
 <template>
   <section class="view-page view-rise-set">
-    <div class="view-form box horizontal-form">
-      <BodySelect v-if="tab !== 'indian'" v-model="form.bodies" />
+    <ControlPanel>
+      <BodySelect v-if="tab === 'day' || tab === 'days'" v-model="form.bodies" />
       <MomentFields :form="moment" />
       <LocationFields />
       <b-field v-if="tab === 'day'" label="Mode (disc alignment / refraction)" label-position="on-border">
@@ -188,7 +193,7 @@ function submit() {
         </b-field>
       </template>
       <RunButton ref="runButton" :loading="loading" @click="submit" />
-    </div>
+    </ControlPanel>
 
     <b-tabs v-model="activeTab" size="is-small" :animated="false" class="rise-sets-tabs rise-set-tabs">
       <b-tab-item :label="TABS[0].label" :icon="TABS[0].icon">

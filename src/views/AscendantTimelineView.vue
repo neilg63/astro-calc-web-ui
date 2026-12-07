@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ControlPanel from '../components/ControlPanel.vue'
 import { usePerPage } from '../lib/paging'
 import RowsPerPage from '../components/RowsPerPage.vue'
 import RunButton from '../components/RunButton.vue'
@@ -68,9 +69,8 @@ const perPage = usePerPage()
 
 <template>
   <section class="view-page view-ascendant-timeline">
-    <p class="view-subtitle subtitle">The ascendant at even steps around a moment, with the chart points of the moment itself.</p>
 
-    <div class="view-form box horizontal-form">
+    <ControlPanel>
       <MomentFields :form="moment" />
       <LocationFields />
       <b-field label="Days" grouped group-multiline>
@@ -83,7 +83,9 @@ const perPage = usePerPage()
         <PerDaySelect v-model="form.pd" :options="[24, 48, 96]" />
       </b-field>
       <RunButton :loading="loading" @click="submit" />
-    </div>
+    </ControlPanel>
+
+    <p class="view-subtitle subtitle">The ascendant at even steps around a moment, with the chart points of the moment itself.</p>
 
     <ResultPanel :data="data" :error="error" :loading="loading" :last-url="lastUrl">
       <template #default="{ data: res }">

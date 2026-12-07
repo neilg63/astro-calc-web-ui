@@ -30,15 +30,15 @@ export const aspects: Array<AspectRow> = [
 
 /** The aspects shown by default, with their starting orbs. Any other aspect starts at `MINOR_ORB`. */
 export const MAIN_ASPECT_ORBS: Record<string, number> = {
-  conjunction: 8,
-  opposition: 8,
-  square: 8,
-  trine: 8,
-  quincunx: 3,
-  sextile: 6,
+  conjunction: 4,
+  opposition: 4,
+  square: 4,
+  trine: 4,
+  quincunx: 2,
+  sextile: 3,
 }
 
-export const MINOR_ORB = 2
+export const MINOR_ORB = 1
 
 export function suggestedOrb(key: string): number {
   return MAIN_ASPECT_ORBS[key] ?? MINOR_ORB

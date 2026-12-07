@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ControlPanel from '../components/ControlPanel.vue'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useEndpoint } from '../api/useEndpoint'
@@ -11,6 +12,7 @@ import { formatFullDms } from '../lib/degrees'
 import { formatJd, formatJdSpan, formatPercent, round } from '../lib/format'
 import { usePerPage } from '../lib/paging'
 import { useTimeBasis } from '../lib/timeBasis'
+import { useDateFormat } from '../lib/dateFormat'
 import MomentFields from '../components/MomentFields.vue'
 import RangeEndFields from '../components/RangeEndFields.vue'
 import LocationFields from '../components/LocationFields.vue'
@@ -106,6 +108,7 @@ function rowClass(row: NakshatraEntry): string {
 }
 
 const basis = useTimeBasis()
+const dates = useDateFormat()
 
 /**
  * What a duration says on hover: the same in days, and the moment the body leaves the
@@ -115,7 +118,7 @@ function durationTooltip(row: NakshatraEntry): string {
   if (row.start_jd == null || row.end_jd == null) return ''
   const mode = basis.mode.value
   const zone = mode === 'jd' ? 'Julian Day (UT)' : mode === 'local' ? `local time, ${basis.offsetLabel.value}` : 'UTC'
-  return `${round(row.end_jd - row.start_jd, 3)} days · leaves ${formatJd(row.end_jd, mode, basis.offset.value ?? 0)} (${zone})`
+  return `${round(row.end_jd - row.start_jd, 3)} days · leaves ${mode === 'local' ? dates.dateTime(row.end_jd, basis.offset.value ?? 0) : formatJd(row.end_jd, mode)} (${zone})`
 }
 
 // ---- The timeline ----
@@ -195,7 +198,7 @@ function submit() {
 
 <template>
   <section class="view-page view-nakshatras">
-    <div class="view-form box horizontal-form">
+    <ControlPanel>
       <BodySelect v-model="bodies" perspective="geo" />
       <MomentFields :form="moment" />
       <RangeEndFields v-if="tab === 'timeline'" :form="rangeEnd" />
@@ -211,7 +214,7 @@ function submit() {
       </b-field>
       <LocationFields v-if="needsPlace" />
       <RunButton ref="runButton" :loading="loading" @click="submit" />
-    </div>
+    </ControlPanel>
 
     <b-tabs v-model="activeTab" size="is-small" :animated="false" class="rise-sets-tabs nakshatra-tabs">
       <b-tab-item :label="TABS[0].label" :icon="TABS[0].icon">

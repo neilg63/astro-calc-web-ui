@@ -31,10 +31,10 @@ const routes = [
   { path: '/transposed-transits', redirect: { path: '/transposed-positions', query: { tab: 'transits' } } },
   { path: '/stations', name: 'stations', component: () => import('../views/StationsView.vue'), meta: { label: 'Stations' } },
   { path: '/moon-phases', name: 'moon-phases', component: () => import('../views/MoonPhasesView.vue'), meta: { label: 'Moon Phases and Tithis' } },
-  // Tithis, karanas and the animation of the cycle are tabs of the Moon Phases page.
+  // The phases, tithis and karanas are tabs of the Moon Phases page, after the animation of the cycle.
   { path: '/tithis', redirect: { path: '/moon-phases', query: { tab: 'tithis' } } },
   { path: '/karanas', redirect: { path: '/moon-phases', query: { tab: 'karanas' } } },
-  { path: '/moon-cycle', redirect: { path: '/moon-phases', query: { tab: 'cycle' } } },
+  { path: '/moon-cycle', redirect: '/moon-phases' },
   { path: '/nakshatra', redirect: '/nakshatras' },
   { path: '/nakshatras', name: 'nakshatras', component: () => import('../views/NakshatrasView.vue'), meta: { label: 'Nakshatras' } },
   // The Nakshatra Timeline is a tab of the Nakshatras page.
@@ -46,12 +46,13 @@ const routes = [
   // The sphutas and the Greek lots are tabs of the Special Angles page.
   { path: '/sphutas', redirect: '/special-angles' },
   { path: '/greek-lots', redirect: { path: '/special-angles', query: { tab: 'lots' } } },
-  { path: '/pheno', name: 'pheno', component: () => import('../views/PhenoView.vue'), meta: { label: 'Phenomena' } },
+  { path: '/pheno', redirect: { path: '/positions', query: { tab: 'phenomena' } } },
+  { path: '/phenomena', redirect: { path: '/positions', query: { tab: 'phenomena' } } },
   { path: '/aspects', name: 'aspects', component: () => import('../views/AspectsView.vue'), meta: { label: 'Aspects' } },
   { path: '/bulk', name: 'bulk', component: () => import('../views/BulkView.vue'), meta: { label: 'Bulk Calculations' } },
-  { path: '/bodies', name: 'bodies', component: () => import('../views/BodiesView.vue'), meta: { label: 'Bodies' } },
-  { path: '/stars', name: 'stars', component: () => import('../views/StarsView.vue'), meta: { label: 'Named Stars' } },
-  { path: '/settings', name: 'settings', component: () => import('../views/SettingsView.vue'), meta: { label: 'Settings' } },
+  { path: '/bodies', name: 'bodies', component: () => import('../views/CelestialBodiesView.vue'), meta: { label: 'Celestial Bodies' } },
+  { path: '/stars', redirect: { path: '/bodies', query: { tab: 'stars' } } },
+  { path: '/settings', redirect: { path: '/', hash: '#settings' } },
 ]
 
 export default createRouter({

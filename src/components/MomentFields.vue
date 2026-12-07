@@ -4,9 +4,12 @@ import { currentJulianDay, dateTimeStringToJul, julToIsoDateTime } from '../lib/
 import type { MomentForm } from '../lib/queryForms'
 import { usePreferencesStore } from '../stores/preferences'
 import LocalTimeField from './LocalTimeField.vue'
+import { useFormPanelField } from '../lib/formPanel'
 
 const props = defineProps<{ form: MomentForm; label?: string }>()
 const prefs = usePreferencesStore()
+// A minimised control panel gives the moment only where the form has these fields.
+useFormPanelField('moments')
 
 /**
  * Carries the moment across when the mode changes, so switching between date-time and

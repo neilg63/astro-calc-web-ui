@@ -1,8 +1,11 @@
 <script setup lang="ts">
 import { usePreferencesStore } from '../stores/preferences'
 import PlaceSearch from './PlaceSearch.vue'
+import { useFormPanelField } from '../lib/formPanel'
 
 const prefs = usePreferencesStore()
+// A minimised control panel names the place only where the form has these fields.
+useFormPanelField('locations')
 </script>
 
 <template>

@@ -14,24 +14,35 @@
  *   App shell      .app-navbar, .app-navbar-brand, .app-navbar-burger,
  *                   .app-navbar-title, .app-navbar-page-title (the page's h1, after a divider), .app-nav-menu, .app-nav-menu-item,
  *                   .app-nav-backdrop, .app-main (the page area; its side padding widens above 1280px),
- *                   .app-theme-switch (the light/dark switcher at the right of the bar),
+ *                   .app-navbar-tools (the buttons at the right of the bar), .app-settings-switch and
+ *                   .app-settings-button (the cogwheel that opens the settings: a disc, .is-dark or .is-light),
+ *                   .app-theme-switch (the light/dark switcher, after the cogwheel),
  *                   .app-theme-switch-button (its round button: .is-dark shows a sun, .is-light a moon)
  *   Every view      .view-page, .view-<route> (e.g. .view-positions),
+ *                   (a .view-form that is the first thing on its page tucks its top corners behind the navbar),
+ *                   .control-panel (the form box as a component; .is-minimised shows only
+ *                   .control-panel-summary: .control-panel-moment, .control-panel-pipe, .control-panel-place with
+ *                   .control-panel-place-name, or .control-panel-hidden), .control-panel-toggle (its corner button) and .control-panel-toggle-mark (the triangle in it),
  *                   .view-title, .view-subtitle, .view-form, .run-button (the Calculate button;
  *                   .is-stale once the form has changed since the results on show were fetched),
- *                   .run-button-note (the line below it saying so)
+ *                   .run-button-note (the line above it saying so)
  *   Home            .home-tile-grid, .home-tile, .home-tile-icon,
  *                   .home-tile-label, .home-tile-blurb, .home-info-box
- *   Settings        .settings-form, .settings-actions, .auto-recalc-setting (the automatic recalculation switch)
+ *   Settings        .settings-overlay (the modal the cogwheel opens), .settings-overlay-card, .settings-panel,
+ *                   .settings-note, .settings-form, .settings-actions, .auto-recalc-setting (the automatic recalculation switch)
  *   Results         .result-panel, .result-panel-error, .result-panel-loading,
  *                   .result-panel-url, .result-panel-body,
  *                   .result-panel-raw-toggle, .result-panel-raw,
  *                   .result-summary (one-line caption above a table),
  *                   .time-basis (UTC / local / Julian Day selector above results that show times),
  *                   .time-basis-note (says which, with the local offset; .is-local when local),
+ *                   time.local-date-time (a local date-time in the locale's or the settings' form;
+ *                   .is-both, .is-date or .is-time), .date-format-setting, .time-format-setting and
+ *                   .date-format-sample (Settings: the two choices and a sample of their effect),
  *                   .positions-tabs (Positions: the panes of results under the form: Positions, Extended,
- *                   Ecliptic Band, Sky Dome and Horizon Panorama; the page is .view-positions.is-<tab>, e.g.
- *                   .is-positions, .is-extended, .is-dome),
+ *                   Ecliptic Band, Sky Dome, Horizon Panorama and Phenomena; the page is
+ *                   .view-positions.is-<tab>, e.g. .is-positions, .is-extended, .is-dome, .is-phenomena),
+ *                   .phenomena-table (the table of the Phenomena pane),
  *                   .extended-table-wrap (holds the Extended table and, in the corner of its header,
  *                   .extended-columns, the buttons that show its speeds and phenomena),
  *                   .extended-table (that table: th.is-turned holds .extended-table-head, a short header at 90% size, turned 60° and
@@ -72,7 +83,7 @@
  *                   two rows per body, tr.is-geoc then tr.is-topo, the second muted and closing the pair with a border),
  *                   .paired-view-label (the "Seen from" cell of such a row),
  *                   .paired-views-toggle (the checkbox that asks for the pair);
- *                   .moon-tabs (Moon Phases and Tithis: the Moon Phases, Tithis, Karanas and Moon Cycle panes);
+ *                   .moon-tabs (Moon Phases and Tithis: the Moon Cycle, Moon Phases, Tithis and Karanas panes);
  *                   .moon-cycle (the Moon Cycle animation: .moon-cycle-controls with the play button and .moon-cycle-speed,
  *                   its value in .moon-cycle-speed-value; .moon-cycle-readout, a grid of label and value pairs;
  *                   .moon-cycle-panes, the grid of its three charts, each a .moon-cycle-chart (.is-face the disc and
@@ -87,6 +98,8 @@
  *                   .nakshatra-tabs (Nakshatras: the Nakshatras and Timeline panes);
  *                   .special-angles-tabs (Special Angles: the Sphutas and Greek Lots panes), .lots-table (the Greek lots;
  *                   rows are tr.lot-<key>);
+ *                   .celestial-bodies-tabs (Celestial Bodies: the Bodies and Stars panes), .bodies-table,
+ *                   .stars-table;
  *                   .transit-paths (the Paths animation: .transit-paths-controls with the play button, .transit-paths-speed,
  *                   its value in .transit-paths-speed-value, and .transit-paths-clock; .transit-paths-cards, a
  *                   .transit-paths-card for each body with its .transit-paths-card-title and .transit-paths-bar;
@@ -219,6 +232,7 @@
   --acw-surface: #1a1a1a;
   --acw-surface-hover: #232323;
   --acw-border: #2c2c2c;
+  --acw-panel-border: #555;
   --acw-text-muted: #aaa;
   /* Labels, captions and the page title: the same teal as the main accent (was amber, #d1990b). */
   --acw-accent-2: var(--acw-accent);
@@ -238,6 +252,7 @@
   --acw-surface: #f4f6f7;
   --acw-surface-hover: #e8ecee;
   --acw-border: #d5dadd;
+  --acw-panel-border: #a9b0b6;
   --acw-text-muted: #5c6670;
   --acw-accent-2: var(--acw-accent);
   /* Action buttons: dark grey with light content. */
@@ -378,11 +393,69 @@
 }
 
 /* Flush right in the bar at every width, whatever else the bar holds. */
-#app .app-theme-switch {
+#app .app-navbar-tools {
   position: absolute;
   top: 50%;
   right: 0.5rem;
   transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+/* The cogwheel: a disc like the theme switcher's beside it, so that it shows on the bar in either scheme. */
+.app-settings-button {
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  font-size: 1.7rem;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+/* The icons of both buttons sit dead centre: the icon font's own line box is taken away. */
+.app-settings-button .mdi,
+.app-theme-switch-button .mdi {
+  display: grid;
+  place-items: center;
+  width: 1em;
+  height: 1em;
+  line-height: 1;
+}
+
+.app-settings-button .mdi::before,
+.app-theme-switch-button .mdi::before {
+  display: block;
+  line-height: 1;
+}
+
+/* Dark mode: a pale cog on a dark disc. */
+.app-settings-button.is-dark {
+  background: #1f1f1f;
+  color: #e6e8ee;
+}
+
+.app-settings-button.is-dark:hover {
+  background: #2e2e2e;
+}
+
+/* Light mode: a navy cog on a pale disc. */
+.app-settings-button.is-light {
+  background: #f1f1f4;
+  color: #0b0b6b;
+}
+
+.app-settings-button.is-light:hover {
+  background: #fff;
+}
+
+.settings-overlay-card {
+  width: min(46rem, calc(100vw - 2rem));
 }
 
 .app-theme-switch-button {
@@ -393,7 +466,7 @@
   padding: 0;
   border: 0;
   border-radius: 50%;
-  font-size: 1.35rem;
+  font-size: 1.7rem;
   line-height: 1;
   cursor: pointer;
   transition: background 0.15s;
@@ -476,6 +549,98 @@
   margin-bottom: 1rem;
 }
 
+/* The control panel is outlined in grey (--acw-panel-border), with no shadow under it. */
+#app .view-form.box {
+  border: 1px solid var(--acw-panel-border);
+  box-shadow: none;
+}
+
+/* ---- The control panel: the form box, which minimises to one line ---- */
+
+/* Extra room at the foot keeps the corner toggle, which belongs to the panel, apart from the
+   Calculate button, which belongs to the form. */
+#app .control-panel {
+  position: relative;
+  padding-bottom: 1.875rem;
+}
+
+/* A discreet button in the bottom right corner, inside the box's padding and clear of the fields. */
+.control-panel-toggle {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  /* Hard against the right edge, and nudged down by 0.1em of its own large type: a few pixels each way. */
+  transform: translateY(0.1em);
+  display: grid;
+  place-items: center;
+  width: 2.65rem;
+  height: 2rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--acw-text-muted);
+  font-size: 2.13rem;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0.8;
+}
+
+/* One triangle serves both states: it points down to open the form, and is turned over to close it. */
+.control-panel-toggle-mark {
+  display: block;
+  line-height: 1;
+}
+
+.control-panel:not(.is-minimised) .control-panel-toggle-mark {
+  transform: rotate(180deg);
+}
+
+/* Contracted, the panel is one line high: the toggle rides 0.25rem higher, level with that line. */
+.control-panel.is-minimised .control-panel-toggle {
+  transform: translateY(calc(0.1em - 0.25rem));
+}
+
+.control-panel-toggle:hover,
+.control-panel-toggle:focus-visible {
+  color: var(--acw-accent);
+  opacity: 1;
+}
+
+/* Minimised, only the summary line and the button show; the fields stay in place, unseen. */
+#app .control-panel.is-minimised > :not(.control-panel-summary, .control-panel-toggle),
+#app .control-panel.is-minimised::before {
+  display: none;
+}
+
+#app .control-panel.is-minimised {
+  padding-bottom: 0.6rem;
+}
+
+#app .view-page > .control-panel.is-minimised:first-child {
+  padding-top: 1.5rem;
+}
+
+.control-panel-summary {
+  flex: 1 1 100%;
+  margin: 0;
+  padding-right: 2.75rem;
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.control-panel-pipe {
+  margin: 0 0.6em;
+  color: var(--acw-text-muted);
+}
+
+.control-panel-place-name {
+  font-weight: 600;
+}
+
+.control-panel-hidden {
+  color: var(--acw-text-muted);
+}
+
 /* ---- Buttons: a light grey accent ---- */
 
 #app .button.is-primary {
@@ -517,6 +682,16 @@
   line-height: 1;
 }
 
+/*
+ * A form that heads its page reaches up behind the fixed navbar, by twice the gap the page
+ * leaves under the bar, so that its rounded top corners are out of sight. Its padding grows
+ * so that the fields still start a clear 1rem below the bar.
+ */
+#app .view-page > .view-form:first-child {
+  margin-top: -2rem;
+  padding-top: 2rem;
+}
+
 /* ---- Settings ---- */
 
 .settings-form .field.is-horizontal {
@@ -532,6 +707,16 @@
 
 .settings-form .field-label .label {
   font-size: 0.85rem;
+}
+
+/* In the overlay the labels keep to one line, in a column of their own width. */
+.settings-panel .field-label {
+  flex: 0 0 9.75rem;
+  margin-right: 0.75rem;
+}
+
+.settings-panel .field-label .label {
+  white-space: nowrap;
 }
 
 /* ---- Results ---- */
@@ -640,11 +825,18 @@
   }
 }
 
-/* The note hangs below the button, right-aligned with it, without moving the form. */
+/*
+ * The note sits above the button, right-aligned with it, without moving the form. It has the
+ * panel's own background, so that it reads clearly over whatever field is behind it.
+ */
 #app .run-button-note {
   position: absolute;
-  top: calc(100% + 0.5em);
+  bottom: calc(100% + 0.75em);
   right: 0;
+  z-index: 2;
+  padding: 0.15em 0.4em;
+  border-radius: 0.3em;
+  background: var(--bulma-box-background-color, var(--acw-surface));
   white-space: nowrap;
   font-size: 0.7em;
   line-height: 1.2;

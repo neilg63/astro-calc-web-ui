@@ -5,6 +5,7 @@ import { signGlyphClass } from '../lib/glyphs'
 import GlyphText from './GlyphText.vue'
 import { formatJd } from '../lib/format'
 import { useTimeBasis } from '../lib/timeBasis'
+import { useDateFormat } from '../lib/dateFormat'
 import { useFullscreen } from '../lib/fullscreen'
 import FullscreenToggle from './FullscreenToggle.vue'
 
@@ -32,6 +33,7 @@ const props = defineProps<{
 const root = ref<HTMLElement | null>(null)
 const fullscreen = useFullscreen(root)
 const basis = useTimeBasis()
+const dates = useDateFormat()
 
 const CX = 340
 const CY = 270
@@ -357,7 +359,10 @@ const ascendantText = computed(() => {
 })
 const ascendantSign = computed(() => (ascendant.value === null ? '' : ZODIAC_SIGNS[Math.floor(ascendant.value / 30)]!.name))
 /** The date on the face and the time of the hand. */
-const dateText = computed(() => formatJd(position.value, basis.mode.value === 'local' ? 'local' : 'utc', basis.offset.value ?? 0).slice(0, 10))
+/** The date of the moment shown: local dates in the form of the settings, UTC ones as `YYYY-MM-DD`. */
+const dateText = computed(() => (basis.mode.value === 'local' ? dates.date(position.value, basis.offset.value ?? 0) : formatJd(position.value, 'utc').slice(0, 10)))
+/** The clock time of the moment shown, in the same way; the dial's own labels stay `hh:mm`. */
+const clockText = computed(() => (basis.mode.value === 'local' ? dates.time(position.value, basis.offset.value ?? 0, false) : clock(Math.floor(minute.value))))
 const place = computed(() => {
   const text = props.caption ?? ''
   return text.length > 34 ? `${text.slice(0, 33)}…` : text
@@ -428,7 +433,7 @@ const place = computed(() => {
         </polygon>
 
         <text class="ascendant-dial-place" :x="CX" :y="CY - 74">{{ place }}</text>
-        <text class="ascendant-dial-clock" :x="CX" :y="CY - 48">{{ dateText }} {{ clock(Math.floor(minute)) }} {{ zone }}{{ live ? ' · live' : '' }}</text>
+        <text class="ascendant-dial-clock" :x="CX" :y="CY - 48">{{ dateText }} {{ clockText }} {{ zone }}{{ live ? ' · live' : '' }}</text>
         <text class="ascendant-dial-ascendant" :x="CX" :y="CY - 26">
           <title>{{ ascendantSign }}</title>
           <GlyphText svg :text="ascendantText" />

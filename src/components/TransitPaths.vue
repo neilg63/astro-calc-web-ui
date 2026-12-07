@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { julToDateParts } from '../lib/julian-date'
 import { useTimeBasis } from '../lib/timeBasis'
+import { useDateFormat } from '../lib/dateFormat'
 import { useReferenceStore } from '../stores/reference'
 import { useFullscreen } from '../lib/fullscreen'
 import FullscreenToggle from './FullscreenToggle.vue'
@@ -47,6 +48,7 @@ const props = defineProps<{
 
 const reference = useReferenceStore()
 const basis = useTimeBasis()
+const dates = useDateFormat()
 const root = ref<HTMLElement | null>(null)
 const fullscreen = useFullscreen(root)
 
@@ -109,6 +111,8 @@ function hourMinute(at: number): string {
   const parts = julToDateParts(at, shift.value)
   return parts ? `${two(parts.hours)}:${two(parts.minutes)}` : ''
 }
+/** A clock time in running text: local times in the form of the settings, UTC ones as `hh:mm`. */
+const clockText = (at: number) => (basis.mode.value === 'local' ? dates.time(at, shift.value, false) : hourMinute(at))
 /** The count of days to the day a moment falls in, in the times on show: a Julian Day number. */
 const dayNumber = (at: number) => Math.floor(at + 0.5 + shift.value / 86_400)
 function dayLabel(at: number): string {
@@ -391,7 +395,7 @@ function onKey(event: KeyboardEvent) {
             <div :style="{ width: `${(state.period.progress * 100).toFixed(1)}%` }" />
           </div>
           <p>
-            Progress <strong>{{ (state.period.progress * 100).toFixed(1) }}%</strong> · next {{ state.period.next.type }} {{ hourMinute(state.period.next.jd) }}
+            Progress <strong>{{ (state.period.progress * 100).toFixed(1) }}%</strong> · next {{ state.period.next.type }} {{ clockText(state.period.next.jd) }}
           </p>
         </template>
         <p v-if="state.place">
@@ -475,7 +479,7 @@ function onKey(event: KeyboardEvent) {
           :aria-valuemin="0"
           :aria-valuemax="Math.round(span * 24)"
           :aria-valuenow="Math.round((jd - start) * 24)"
-          :aria-valuetext="`${dayLabel(jd)} ${hourMinute(jd)}`"
+          :aria-valuetext="`${dayLabel(jd)} ${clockText(jd)}`"
           @keydown="onKey"
         />
       </svg>
