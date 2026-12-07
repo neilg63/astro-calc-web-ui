@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { ZODIAC_SIGNS, signDmsParts } from '../lib/degrees'
+import { signGlyphClass } from '../lib/glyphs'
+import GlyphText from './GlyphText.vue'
 import { shortHouseName } from '../lib/houses'
 import type { HouseSet } from '../api/types'
 import FullscreenToggle from './FullscreenToggle.vue'
@@ -176,12 +178,12 @@ const note = computed(() => {
     <svg v-if="currentSet" class="house-dial-chart" viewBox="0 0 680 560" role="img" :aria-label="`The houses of ${currentSet.name} on the zodiac`">
       <circle class="house-dial-ring" :cx="CX" :cy="CY" :r="R_OUTER" />
       <circle class="house-dial-ring" :cx="CX" :cy="CY" :r="R_SIGNS" />
-      <g v-for="sign in signs" :key="sign.name">
+      <g v-for="(sign, i) in signs" :key="sign.name">
         <line class="house-dial-ring" :x1="sign.from.x" :y1="sign.from.y" :x2="sign.to.x" :y2="sign.to.y" />
         <line v-for="(tick, k) in sign.ticks" :key="k" class="house-dial-ring is-tick" :x1="tick.from.x" :y1="tick.from.y" :x2="tick.to.x" :y2="tick.to.y" />
         <text class="house-dial-sign" :x="sign.at.x" :y="sign.at.y">
           <title>{{ sign.name }}</title>
-          {{ sign.symbol }}&#xFE0E;
+          <tspan :class="signGlyphClass(i)">{{ sign.symbol }}&#xFE0E;</tspan>
         </text>
       </g>
       <g v-for="angle in angles" :key="angle.label" class="house-dial-angle">
@@ -220,7 +222,7 @@ const note = computed(() => {
     </div>
 
     <ol v-if="currentSet" class="house-dial-cusps">
-      <li v-for="(cusp, i) in currentSet.cusps" :key="i"><span class="house-dial-cusp-number">{{ i + 1 }}</span>{{ cuspText(cusp) }}</li>
+      <li v-for="(cusp, i) in currentSet.cusps" :key="i"><span class="house-dial-cusp-number">{{ i + 1 }}</span><GlyphText :text="cuspText(cusp)" /></li>
     </ol>
     </div>
   </div>

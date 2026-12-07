@@ -20,6 +20,7 @@ import PointsTable from '../components/PointsTable.vue'
 import UtcTime from '../components/UtcTime.vue'
 import { round } from '../lib/format'
 import type { RiseSetDay, TransposedHead, TransposedPosition, TransposedTransitsForBody } from '../api/types'
+import GlyphText from '../components/GlyphText.vue'
 
 /**
  * Where bodies stood at a historic moment, held as fixed points of the zodiac, in two panes:
@@ -176,7 +177,7 @@ function submit() {
               horizon: {{ round((res as TransposedTransitsResult).horizon_alt, 2) }}°
             </p>
             <b-tabs v-model="bodyTab" size="is-small" :animated="false" class="rise-sets-tabs">
-              <b-tab-item v-for="body in (res as TransposedTransitsResult).bodies" :key="body.key" :label="withBodySymbol(body.source, bodyName(body.source))">
+              <b-tab-item v-for="body in (res as TransposedTransitsResult).bodies" :key="body.key" :label="withBodySymbol(body.source, bodyName(body.source))"><template #header><span><GlyphText :text="withBodySymbol(body.source, bodyName(body.source))" /></span></template>
                 <p class="result-summary">
                   Longitude <DegreeValue :value="body.lng" /> · latitude {{ round(body.lat) }}°
                 </p>

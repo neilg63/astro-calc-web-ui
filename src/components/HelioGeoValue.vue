@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { formatDecimalDegrees, formatFullDms, formatSignDms } from '../lib/degrees'
+import GlyphText from './GlyphText.vue'
 import { round } from '../lib/format'
 
 /**
@@ -83,7 +84,7 @@ const lines = computed(() => {
           <span class="helio-geo-view">{{ line.view }}</span>
           <template v-for="(part, i) in line.parts" :key="part.kind">
             <span v-if="i > 0" class="helio-geo-pipe">|</span>
-            <span class="helio-geo-part" :class="`helio-geo-${part.kind}`">{{ part.text }}</span>
+            <span class="helio-geo-part" :class="`helio-geo-${part.kind}`"><GlyphText :text="part.text" /></span>
           </template>
         </span>
       </span>

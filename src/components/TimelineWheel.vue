@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { bodySymbol } from '../lib/bodies'
+import { bodyGlyphClass, signGlyphClass } from '../lib/glyphs'
 import { ZODIAC_SIGNS, formatFullDms, formatSignDms } from '../lib/degrees'
 import UtcTime from './UtcTime.vue'
 import FullscreenToggle from './FullscreenToggle.vue'
@@ -252,11 +253,11 @@ function title(p: Placed): string {
       <circle class="timeline-wheel-ring is-strong" :cx="CX" :cy="CY" :r="R_ASPECTS" />
 
       <g class="timeline-wheel-signs">
-        <template v-for="sign in signs" :key="sign.name">
+        <template v-for="(sign, i) in signs" :key="sign.name">
           <line class="timeline-wheel-ring is-strong" :x1="sign.from.x" :y1="sign.from.y" :x2="sign.to.x" :y2="sign.to.y" />
           <text class="timeline-wheel-sign" :x="sign.at.x" :y="sign.at.y">
             <title>{{ sign.name }}: {{ sign.start }}° to {{ sign.start + 30 }}°</title>
-            {{ terrestrial === false ? `${sign.start}°` : `${sign.symbol}︎` }}
+            <template v-if="terrestrial === false">{{ sign.start }}°</template><tspan v-else :class="signGlyphClass(i)">{{ sign.symbol }}&#xFE0E;</tspan>
           </text>
         </template>
         <line v-for="tick in ticks" :key="tick.deg" class="timeline-wheel-ring" :x1="tick.from.x" :y1="tick.from.y" :x2="tick.to.x" :y2="tick.to.y" />
@@ -269,7 +270,7 @@ function title(p: Placed): string {
       <g v-for="p in placed" :key="p.key" class="timeline-wheel-body" :class="[`body-${p.key}`, { 'is-retrograde': p.retrograde }]">
         <title>{{ title(p) }}</title>
         <line class="timeline-wheel-mark" :x1="point(p.lng, R_SIGNS).x" :y1="point(p.lng, R_SIGNS).y" :x2="point(p.lng, R_SIGNS - 10).x" :y2="point(p.lng, R_SIGNS - 10).y" />
-        <text class="timeline-wheel-glyph" :x="point(p.shown, R_GLYPH).x" :y="point(p.shown, R_GLYPH).y">{{ bodySymbol(p.key) || p.key }}</text>
+        <text class="timeline-wheel-glyph" :x="point(p.shown, R_GLYPH).x" :y="point(p.shown, R_GLYPH).y"><tspan v-if="bodySymbol(p.key)" :class="bodyGlyphClass(p.key)">{{ bodySymbol(p.key) }}</tspan><template v-else>{{ p.key }}</template></text>
         <text class="timeline-wheel-degree" :x="point(p.shown, R_DEGREE).x" :y="point(p.shown, R_DEGREE).y">{{ degreeLabel(p.lng) }}{{ p.retrograde ? '℞' : '' }}</text>
         <circle class="timeline-wheel-dot" :cx="point(p.lng, R_ASPECTS).x" :cy="point(p.lng, R_ASPECTS).y" r="2.5" />
       </g>

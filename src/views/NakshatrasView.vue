@@ -22,6 +22,7 @@ import RunButton from '../components/RunButton.vue'
 import ResultPanel from '../components/ResultPanel.vue'
 import UtcTime from '../components/UtcTime.vue'
 import type { AyanamshaValue, GeoJson, Moment, NakshatraEntry, NakshatraStep } from '../api/types'
+import GlyphText from '../components/GlyphText.vue'
 
 /**
  * The lunar mansions in two panes: the nakshatra each body is in at a moment, and each
@@ -262,7 +263,7 @@ function submit() {
               geocentric · sidereal ({{ ayanamshaLabel((res as NakshatraTimelineResult).ayanamsha.name) }}, {{ round((res as NakshatraTimelineResult).ayanamsha.value, 4) }}°)
             </p>
             <b-tabs v-model="bodyTab" size="is-small" :animated="false" class="rise-sets-tabs nakshatra-timeline-tabs">
-              <b-tab-item v-for="body in bodyTabs" :key="body.key" :label="withBodySymbol(body.key, bodyName(body.key))">
+              <b-tab-item v-for="body in bodyTabs" :key="body.key" :label="withBodySymbol(body.key, bodyName(body.key))"><template #header><span><GlyphText :text="withBodySymbol(body.key, bodyName(body.key))" /></span></template>
                 <b-table class="jd-table nakshatra-timeline-table" :data="body.rows" :row-class="stepRowClass" striped narrowed hoverable :paginated="body.rows.length > perPage" :per-page="perPage">
                   <template #bottom-left><RowsPerPage /></template>
                   <b-table-column field="num" label="#" numeric v-slot="props">{{ props.row.num }}</b-table-column>

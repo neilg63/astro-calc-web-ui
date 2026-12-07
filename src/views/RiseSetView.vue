@@ -17,6 +17,7 @@ import IndianDayTable, { type IndianDayResult } from '../components/IndianDayTab
 import { usePreferencesStore } from '../stores/preferences'
 import { round } from '../lib/format'
 import type { DayTransitsForBody, GeoJson, RiseSetDay, RiseSetDaysForBody, RiseSetOptionsJson } from '../api/types'
+import GlyphText from '../components/GlyphText.vue'
 
 /**
  * Risings, settings and meridian transits in four panes: the bodies' paths over the place
@@ -227,7 +228,7 @@ function submit() {
           <template #default="{ data: res }">
             <p class="result-summary">{{ optionsSummary((res as RiseSetsResult).options) }}</p>
             <b-tabs v-model="bodyTab" size="is-small" :animated="false" class="rise-sets-tabs">
-              <b-tab-item v-for="body in (res as RiseSetsResult).bodies" :key="body.key" :label="withBodySymbol(body.key, bodyName(body.key))">
+              <b-tab-item v-for="body in (res as RiseSetsResult).bodies" :key="body.key" :label="withBodySymbol(body.key, bodyName(body.key))"><template #header><span><GlyphText :text="withBodySymbol(body.key, bodyName(body.key))" /></span></template>
                 <b-table :data="body.days" striped narrowed class="jd-table">
                   <b-table-column field="day_start" label="Day start" v-slot="props"><UtcTime :value="props.row.day_start" /></b-table-column>
                   <b-table-column field="rise" label="Rise" v-slot="props"><UtcTime :value="props.row.rise" /></b-table-column>

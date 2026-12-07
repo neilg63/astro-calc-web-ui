@@ -72,9 +72,9 @@ const pad2 = (n: number) => String(n).padStart(2, '0')
  * them lines up: `06`, `♍`, `09`, `04`. Padding is for this format only: degrees round the
  * whole circle, DMS or decimal, are never padded.
  */
-export function signDmsParts(value: number): { deg: string; symbol: string; min: string; sec: string } {
+export function signDmsParts(value: number): { deg: string; symbol: string; signIndex: number; min: string; sec: string } {
   const p = signPosition(value)
-  return { deg: pad2(p.deg), symbol: p.signSymbol, min: pad2(p.min), sec: pad2(p.sec) }
+  return { deg: pad2(p.deg), symbol: p.signSymbol, signIndex: p.signIndex, min: pad2(p.min), sec: pad2(p.sec) }
 }
 
 /** A position within a sign, zero-padded: `06 ♍ 09' 04"`. */

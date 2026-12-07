@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { bodySymbol } from '../lib/bodies'
+import { bodyGlyphClass, signGlyphClass } from '../lib/glyphs'
 import { ZODIAC_SIGNS, formatFullDms, formatSignDms } from '../lib/degrees'
 import { round } from '../lib/format'
 import FullscreenToggle from './FullscreenToggle.vue'
@@ -104,6 +105,8 @@ interface Placed {
   y: number
   up: boolean
   label: string
+  /** The classes of the label's symbol, where it is one. */
+  glyph?: string
   isAngle: boolean
   lx: number
   ly: number
@@ -128,7 +131,7 @@ const placed = computed<Placed[]>(() => {
       const isAngle = body.key === 'as'
       const symbol = bodySymbol(body.key)
       // Without a horizon nothing is below it.
-      return { body, ...at, up: body.alt === null || body.alt === undefined || body.alt >= 0, label: isAngle ? 'AC' : symbol ? `${symbol}︎` : body.key, isAngle, lx: at.x, ly: at.y - 17 }
+      return { body, ...at, up: body.alt === null || body.alt === undefined || body.alt >= 0, label: isAngle ? 'AC' : symbol ? `${symbol}︎` : body.key, glyph: !isAngle && symbol ? bodyGlyphClass(body.key) : undefined, isAngle, lx: at.x, ly: at.y - 17 }
     })
   // Each label takes the first spot clear of every dot and of the labels placed before it,
   // or failing that the spot farthest from them.
@@ -221,11 +224,11 @@ const readout = computed(() => {
 
         <template v-else>
           <rect class="sky-chart-sun-path" :x="LEFT" :y="bandY(1.5)" :width="RIGHT - LEFT" :height="3 * bandScale" />
-          <g v-for="sign in bandSigns" :key="sign.name">
+          <g v-for="(sign, i) in bandSigns" :key="sign.name">
             <line class="sky-chart-grid" :x1="sign.x" :y1="bandY(bandRange)" :x2="sign.x" :y2="bandY(-bandRange)" />
             <text :class="terrestrial === false ? 'sky-chart-scale' : 'sky-chart-sign'" :x="terrestrial === false ? sign.x : sign.mid" :y="bandY(bandRange) - 12">
               <title>{{ sign.name }}: {{ sign.start }}° to {{ sign.start + 30 }}°</title>
-              {{ terrestrial === false ? `${sign.start}°` : `${sign.symbol}︎` }}
+              <template v-if="terrestrial === false">{{ sign.start }}°</template><tspan v-else :class="signGlyphClass(i)">{{ sign.symbol }}&#xFE0E;</tspan>
             </text>
           </g>
           <line class="sky-chart-grid" :x1="RIGHT" :y1="bandY(bandRange)" :x2="RIGHT" :y2="bandY(-bandRange)" />
@@ -249,7 +252,7 @@ const readout = computed(() => {
         >
           <rect v-if="p.isAngle" class="sky-chart-dot" :x="p.x - 4.5" :y="p.y - 4.5" width="9" height="9" :transform="`rotate(45 ${p.x} ${p.y})`" />
           <circle v-else class="sky-chart-dot" :cx="p.x" :cy="p.y" :r="p.up ? 5 : 4.5" />
-          <text class="sky-chart-label" :class="{ 'is-angle': p.isAngle }" :x="p.lx" :y="p.ly">{{ p.label }}</text>
+          <text class="sky-chart-label" :class="{ 'is-angle': p.isAngle }" :x="p.lx" :y="p.ly"><tspan :class="p.glyph">{{ p.label }}</tspan></text>
           <circle class="sky-chart-hit" :cx="p.x" :cy="p.y" r="12" />
         </g>
       </svg>

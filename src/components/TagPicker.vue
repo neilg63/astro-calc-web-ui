@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import GlyphText from './GlyphText.vue'
 
 export interface TagOption {
   key: string
@@ -55,12 +56,17 @@ function update(next: TagOption[]) {
     :aria-close-label="`Remove this ${itemName ?? 'item'}`"
     @typing="onTyping"
   >
-    <template v-if="titled" #selected>
-      <b-tooltip v-for="tag in tags" :key="tag.key" :label="`${tag.title ?? tag.label} (${tag.key})`" position="is-top" class="tag-picker-tag">
-        <b-tag size="is-small" closable :aria-close-label="`Remove this ${itemName ?? 'item'}`" @close="remove(tag.key)">{{ tag.label }}</b-tag>
-      </b-tooltip>
+    <template #selected>
+      <template v-if="titled">
+        <b-tooltip v-for="tag in tags" :key="tag.key" :label="`${tag.title ?? tag.label} (${tag.key})`" position="is-top" class="tag-picker-tag">
+          <b-tag size="is-small" closable :aria-close-label="`Remove this ${itemName ?? 'item'}`" @close="remove(tag.key)"><GlyphText :text="tag.label" /></b-tag>
+        </b-tooltip>
+      </template>
+      <template v-else>
+        <b-tag v-for="tag in tags" :key="tag.key" size="is-small" closable :aria-close-label="`Remove this ${itemName ?? 'item'}`" @close="remove(tag.key)"><GlyphText :text="tag.label" /></b-tag>
+      </template>
     </template>
-    <template #default="{ option: o }">{{ o.title ?? o.label }} ({{ o.key }})</template>
+    <template #default="{ option: o }"><GlyphText :text="`${o.title ?? o.label} (${o.key})`" /></template>
     <template #empty>No match</template>
   </b-taginput>
 </template>

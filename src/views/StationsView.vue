@@ -14,6 +14,7 @@ import UtcTime from '../components/UtcTime.vue'
 import ResultPanel from '../components/ResultPanel.vue'
 import { round } from '../lib/format'
 import type { Moment, StationsForBody } from '../api/types'
+import GlyphText from '../components/GlyphText.vue'
 
 const OUTER_PLANETS = ['me', 've', 'ma', 'ju', 'sa', 'ur', 'ne', 'pl']
 const YEAR_DAYS = 365.25
@@ -186,7 +187,7 @@ const perPage = usePerPage()
         <template v-if="(data as StationsResult).end"> to <UtcTime :value="(data as StationsResult).end!" /></template>
       </p>
       <b-tabs v-model="activeTab" size="is-small" :animated="false" class="rise-sets-tabs">
-        <b-tab-item v-for="body in (data as StationsResult).bodies" :key="body.key" :label="withBodySymbol(body.key, bodyName(body.key))">
+        <b-tab-item v-for="body in (data as StationsResult).bodies" :key="body.key" :label="withBodySymbol(body.key, bodyName(body.key))"><template #header><span><GlyphText :text="withBodySymbol(body.key, bodyName(body.key))" /></span></template>
           <p class="result-summary">
             At the start of the listing: {{ body.retrograde ? 'retrograde' : 'direct' }}, speed {{ round(body.speed) }}° per day
           </p>

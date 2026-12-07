@@ -194,6 +194,9 @@
  *                   .aspect-orbs-list, .aspect-orbs-name, .aspect-orbs-orb,
  *                   .aspect-orbs-remove, .aspect-orbs-add-row,
  *                   .aspect-orbs-select, .aspect-orbs-add
+ *   Symbols         .glyph: the span (in SVG, tspan) round every sign or body symbol, drawn from the
+ *                   astro-symbols font. With it go the set and the symbol: .sign and .aries to
+ *                   .pisces (`glyph sign leo`), or .graha and the body's key (`glyph graha su`)
  *   Bodies          .body-key (symbol + abbreviation, name as tooltip), .body-key-symbol,
  *                   .body-key-abbr, .body-key-name
  *   Degree display  .degree-value (+ .degree-value-sign/-dms/-decimal for
@@ -1348,6 +1351,31 @@
 
 #app .longitude-timeline-table .is-retrograde {
   color: var(--acw-accent-2);
+}
+
+/* ---- Symbols of the signs and bodies ---- */
+
+/*
+ * The app's own drawings of the symbols, built from public/icons by `npm run icons` (see
+ * .fantasticonrc.cjs). The font holds only these characters, so it can stand first in any
+ * font stack: every other character falls through to the fonts after it.
+ */
+@font-face {
+  font-family: 'astro-symbols';
+  src: url('../assets/fonts/astro-symbols.woff2') format('woff2');
+  font-display: block;
+  unicode-range: U+2600, U+260A-260B, U+263E-2640, U+2642-2653;
+}
+
+/* Symbols that cannot be wrapped (select options, plain tooltips) get the font this way. */
+:root {
+  --bulma-body-family: 'astro-symbols', var(--bulma-family-primary);
+}
+
+.glyph {
+  font-family: 'astro-symbols', var(--bulma-family-primary);
+  font-style: normal;
+  font-weight: normal;
 }
 
 /* ---- Bodies: symbol before the abbreviation ---- */

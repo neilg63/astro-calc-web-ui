@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ayanamshaApplies, useAyanamshaKey } from '../lib/queryForms'
 import { withBodySymbol } from '../lib/bodies'
+import GlyphText from '../components/GlyphText.vue'
 import RunButton from '../components/RunButton.vue'
 import PerDaySelect from '../components/PerDaySelect.vue'
 import { ayanamshaLabel } from '../lib/zodiac'
@@ -151,11 +152,14 @@ function submit() {
             <b-table :data="rows" striped narrowed scrollable :paginated="rows.length > perPage" :per-page="perPage" class="jd-table longitude-timeline-table" :row-class="(row: Row) => (row.jd === referenceRow?.jd ? 'is-selected' : '')">
               <template #bottom-left><RowsPerPage /></template>
           <b-table-column field="jd" label="Date-time" v-slot="props"><UtcTime :value="props.row.jd" /></b-table-column>
-          <b-table-column v-for="key in columns" :key="key" :label="withBodySymbol(key, bodyName(key))" v-slot="props">
+          <b-table-column v-for="key in columns" :key="key" :label="withBodySymbol(key, bodyName(key))">
+            <template #header><GlyphText :text="withBodySymbol(key, bodyName(key))" /></template>
+            <template #default="props">
             <span v-if="props.row.cells[key]" :class="{ 'is-retrograde': props.row.cells[key].retrograde }" :title="props.row.cells[key].retrograde ? 'Retrograde' : undefined">
               <DegreeValue :value="props.row.cells[key].lng" /><template v-if="props.row.cells[key].retrograde"> ℞</template>
             </span>
             <template v-else>—</template>
+            </template>
           </b-table-column>
             </b-table>
           </b-tab-item>

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted } from 'vue'
 import { bodyFullName, bodySymbol } from '../lib/bodies'
+import { bodyGlyphClass } from '../lib/glyphs'
 import { useReferenceStore } from '../stores/reference'
 
 /**
@@ -19,7 +20,7 @@ const name = computed(() => bodyFullName(props.value, reference.bodies.find((b) 
 
 <template>
   <b-tooltip class="body-key" :label="name || value" :active="!!name" position="is-right">
-    <span v-if="symbol" class="body-key-symbol" aria-hidden="true">{{ symbol }}</span>
+    <span v-if="symbol" class="body-key-symbol" :class="bodyGlyphClass(value)" aria-hidden="true">{{ symbol }}</span>
     <template v-if="named && name"><span class="body-key-name">{{ name }}</span> <span class="body-key-abbr">({{ value }})</span></template>
     <span v-else class="body-key-abbr">{{ value }}</span>
   </b-tooltip>

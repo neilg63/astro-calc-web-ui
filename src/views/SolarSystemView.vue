@@ -9,11 +9,13 @@ import { momentParams, useMomentForm } from '../lib/queryForms'
 import { bodySymbol, withBodySymbol } from '../lib/bodies'
 import { useReferenceStore } from '../stores/reference'
 import { signDmsParts } from '../lib/degrees'
+import { bodyGlyphClass } from '../lib/glyphs'
 import MomentFields from '../components/MomentFields.vue'
 import RunButton from '../components/RunButton.vue'
 import ResultPanel from '../components/ResultPanel.vue'
 import HelioGeoValue from '../components/HelioGeoValue.vue'
 import UtcTime from '../components/UtcTime.vue'
+import GlyphText from '../components/GlyphText.vue'
 
 /** The nine planets outwards from the Sun, then the Earth's Moon. The selection is fixed. */
 const PLANETS = ['me', 've', 'ea', 'ma', 'ju', 'sa', 'ur', 'ne', 'pl']
@@ -401,21 +403,21 @@ const perPage = usePerPage()
             <svg class="orbit-chart" :class="`shows-${range}`" :viewBox="`${-R - 60} ${-R - 30} ${2 * R + 120} ${2 * R + 60}`" role="img" aria-label="The planets around the Sun on the day shown, seen from north of the ecliptic">
               <line class="orbit-axis" :x1="-R" y1="0" :x2="R" y2="0" />
               <line class="orbit-axis" x1="0" :y1="-R" x2="0" :y2="R" />
-              <text v-for="d in DIRECTIONS" :key="d.label" class="orbit-direction" :x="d.x" :y="d.y" :text-anchor="d.anchor">{{ d.label }}</text>
+              <text v-for="d in DIRECTIONS" :key="d.label" class="orbit-direction" :x="d.x" :y="d.y" :text-anchor="d.anchor"><GlyphText svg :text="d.label" /></text>
 
               <g v-for="t in tracks" :key="t.key" class="orbit-body" :class="`orbit-body-${t.key}`">
                 <circle class="orbit-guide" cx="0" cy="0" :r="t.mean" />
                 <polyline class="orbit-track" :points="t.points" />
               </g>
               <line v-for="s in sights" :key="s.key" class="orbit-sight" :class="`orbit-body-${s.key}`" :x1="s.x1" :y1="s.y1" :x2="s.x2" :y2="s.y2" />
-              <text class="orbit-symbol orbit-sun" x="0" y="0"><title>Sun</title>{{ bodySymbol('su') }}</text>
+              <text class="orbit-symbol orbit-sun" x="0" y="0"><title>Sun</title><tspan :class="bodyGlyphClass('su')">{{ bodySymbol('su') }}</tspan></text>
               <g v-for="o in orbits" :key="o.key" class="orbit-body" :class="`orbit-body-${o.key}`">
-                <text v-if="o.key !== 'su'" class="orbit-symbol" :x="o.x" :y="o.y"><title>{{ o.name }}</title>{{ bodySymbol(o.key) }}</text>
+                <text v-if="o.key !== 'su'" class="orbit-symbol" :x="o.x" :y="o.y"><title>{{ o.name }}</title><tspan :class="bodyGlyphClass(o.key)">{{ bodySymbol(o.key) }}</tspan></text>
                 <text class="orbit-label" :x="o.labelX" :y="o.labelY" :text-anchor="o.anchor" dominant-baseline="central">
-                  <tspan class="orbit-label-name">{{ o.name }}</tspan><tspan v-if="o.geo" class="orbit-label-geo" dx="5">{{ o.geo }}</tspan>
+                  <tspan class="orbit-label-name">{{ o.name }}</tspan><tspan v-if="o.geo" class="orbit-label-geo" dx="5"><GlyphText svg :text="o.geo" /></tspan>
                 </text>
               </g>
-              <text v-if="moon" class="orbit-symbol orbit-moon" :x="moon.x" :y="moon.y"><title>{{ moonTitle }}</title>{{ bodySymbol('mo') }}</text>
+              <text v-if="moon" class="orbit-symbol orbit-moon" :x="moon.x" :y="moon.y"><title>{{ moonTitle }}</title><tspan :class="bodyGlyphClass('mo')">{{ bodySymbol('mo') }}</tspan></text>
             </svg>
             <p class="orbit-note">
               Seen from north of the ecliptic. The solid arcs are the travel over the span, the dashed circles each planet's mean distance. Inner and Rocky are at true scale; in Core and Outer, distances are compressed so that every orbit fits.
@@ -426,7 +428,7 @@ const perPage = usePerPage()
             </p>
             </div>
           </b-tab-item>
-          <b-tab-item v-for="body in helioBodies" :key="body.key" :label="withBodySymbol(body.key, bodyName(body.key))">
+          <b-tab-item v-for="body in helioBodies" :key="body.key" :label="withBodySymbol(body.key, bodyName(body.key))"><template #header><span><GlyphText :text="withBodySymbol(body.key, bodyName(body.key))" /></span></template>
             <b-table class="jd-table solar-system-table" :data="body.items" :row-class="rowClass" striped narrowed hoverable :paginated="body.items.length > perPage" :per-page="perPage" @click="pickDay">
               <template #bottom-left><RowsPerPage /></template>
               <b-table-column field="jd" label="Date-time" v-slot="props"><UtcTime :value="props.row.jd" /></b-table-column>

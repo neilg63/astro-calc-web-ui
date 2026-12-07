@@ -3,6 +3,8 @@ import { computed, inject } from 'vue'
 import { formatDecimalDegrees, formatFullDms, formatLongitudeTooltip, formatSignTooltip, signDmsParts } from '../lib/degrees'
 import { APPLIED_AYANAMSHA } from '../lib/zodiac'
 import { TERRESTRIAL_VIEW } from '../lib/perspectives'
+import { glyphParts, signGlyphClass } from '../lib/glyphs'
+import GlyphText from './GlyphText.vue'
 
 export type DegreeDisplayMode = 'sign' | 'dms' | 'decimal'
 
@@ -55,14 +57,17 @@ const tooltipText = computed(() => {
   const text = (props.tooltip === 'sign' || shownMode.value !== props.mode ? formatSignTooltip : formatLongitudeTooltip)(props.value, zodiac, props.decimals)
   return props.prefix ? `${props.prefix} · ${text}` : text
 })
+/** A tooltip that gives the position by sign has the sign's symbol in a span of its own. */
+const tooltipHasGlyph = computed(() => glyphParts(tooltipText.value).some((part) => part.glyph))
 </script>
 
 <template>
-  <b-tooltip :label="tooltipText" position="is-top" dashed class="degree-value" :class="`degree-value-${shownMode}`">
+  <b-tooltip :label="tooltipHasGlyph ? undefined : tooltipText" position="is-top" dashed class="degree-value" :class="`degree-value-${shownMode}`">
     <span v-if="shownMode === 'sign'" class="sign-dms"
-      ><span class="sign-dms-deg">{{ signParts.deg }}</span><span class="sign-dms-symbol">{{ signParts.symbol }}</span
+      ><span class="sign-dms-deg">{{ signParts.deg }}</span><span class="sign-dms-symbol" :class="signGlyphClass(signParts.signIndex)">{{ signParts.symbol }}</span
       ><span class="sign-dms-min">{{ signParts.min }}'</span> <span class="sign-dms-sec">{{ signParts.sec }}"</span></span
     >
     <template v-else>{{ mainText }}</template>
+    <template v-if="tooltipHasGlyph" #content><GlyphText :text="tooltipText" /></template>
   </b-tooltip>
 </template>

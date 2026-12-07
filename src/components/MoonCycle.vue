@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { ZODIAC_SIGNS, signDmsParts } from '../lib/degrees'
+import { signGlyphClass } from '../lib/glyphs'
+import GlyphText from './GlyphText.vue'
 import { julToDateParts } from '../lib/julian-date'
 import { round } from '../lib/format'
 import UtcTime from './UtcTime.vue'
@@ -355,11 +357,11 @@ function onKey(event: KeyboardEvent) {
       <circle class="moon-cycle-ring" :cx="DIAL.x" :cy="DIAL.y" :r="DIAL.outer" />
       <circle class="moon-cycle-ring" :cx="DIAL.x" :cy="DIAL.y" :r="DIAL.inner" />
       <circle class="moon-cycle-ring is-orbit" :cx="DIAL.x" :cy="DIAL.y" :r="DIAL.moon" />
-      <g v-for="sign in signs" :key="sign.name">
+      <g v-for="(sign, i) in signs" :key="sign.name">
         <line class="moon-cycle-ring" :x1="sign.from.x" :y1="sign.from.y" :x2="sign.to.x" :y2="sign.to.y" />
         <text class="moon-cycle-sign" :x="sign.at.x" :y="sign.at.y">
           <title>{{ sign.name }}</title>
-          {{ sign.symbol }}&#xFE0E;
+          <tspan :class="signGlyphClass(i)">{{ sign.symbol }}&#xFE0E;</tspan>
         </text>
       </g>
       <line class="moon-cycle-to-sun" :x1="DIAL.x" :y1="DIAL.y" :x2="dial.sun.x" :y2="dial.sun.y" />
@@ -371,7 +373,7 @@ function onKey(event: KeyboardEvent) {
       <circle class="moon-cycle-dark" :cx="dial.moon.x" :cy="dial.moon.y" :r="dial.r" />
       <path class="moon-cycle-lit" :d="dial.half" />
       <text class="moon-cycle-label is-small" :x="DIAL.x" :y="DIAL.y + DIAL.outer + 16">
-        Elongation {{ now.elongation.toFixed(1) }}° (orange arc) · Sun {{ signMinutes(now.sun.lng) }}
+        Elongation {{ now.elongation.toFixed(1) }}° (orange arc) · Sun <GlyphText svg :text="signMinutes(now.sun.lng)" />
       </text>
 
     </svg>
@@ -415,7 +417,7 @@ function onKey(event: KeyboardEvent) {
           <path class="moon-cycle-lit" :d="event.lit" />
         </g>
         <text class="moon-cycle-label is-small" :x="event.x" :y="LINE.y + 16">{{ event.date }}</text>
-        <text class="moon-cycle-label is-small" :x="event.x" :y="LINE.y + 30">{{ event.lng }}</text>
+        <text class="moon-cycle-label is-small" :x="event.x" :y="LINE.y + 30"><GlyphText svg :text="event.lng" /></text>
       </g>
       <line class="moon-cycle-line is-played" :x1="LINE.left" :x2="lineX(hour)" :y1="LINE.y" :y2="LINE.y" />
       <circle

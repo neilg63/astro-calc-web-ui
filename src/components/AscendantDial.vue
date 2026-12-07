@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { ZODIAC_SIGNS, signDmsParts } from '../lib/degrees'
+import { signGlyphClass } from '../lib/glyphs'
+import GlyphText from './GlyphText.vue'
 import { formatJd } from '../lib/format'
 import { useTimeBasis } from '../lib/timeBasis'
 import { useFullscreen } from '../lib/fullscreen'
@@ -402,14 +404,14 @@ const place = computed(() => {
             <title>{{ s.name }}: {{ clock(s.from) }} to {{ clock(s.to) }}</title>
           </path>
           <text v-if="s.symbolSize !== 0" class="ascendant-dial-sign" :style="s.symbolSize ? { fontSize: `${s.symbolSize}px` } : undefined" :x="s.symbolAt.x" :y="s.symbolAt.y">
-            {{ s.symbol }}
+            <tspan :class="signGlyphClass(s.sign)">{{ s.symbol }}</tspan>
           </text>
           <text v-if="s.roomy && s.whole" class="ascendant-dial-length" :x="s.lengthAt.x" :y="s.lengthAt.y">{{ s.lengthText }}</text>
           <template v-if="s.label">
             <line class="ascendant-dial-lead" :x1="s.label.leadFrom.x" :y1="s.label.leadFrom.y" :x2="s.label.leadTo.x" :y2="s.label.leadTo.y" />
             <text class="ascendant-dial-time" :class="{ 'is-tight': s.label.tight }" :x="s.label.at.x" :y="s.label.at.y">
               <title>{{ s.name }}: {{ clock(s.from) }} to {{ clock(s.to) }}</title>
-              {{ s.label.text }}
+              <GlyphText svg :text="s.label.text" />
             </text>
           </template>
         </g>
@@ -429,7 +431,7 @@ const place = computed(() => {
         <text class="ascendant-dial-clock" :x="CX" :y="CY - 48">{{ dateText }} {{ clock(Math.floor(minute)) }} {{ zone }}{{ live ? ' · live' : '' }}</text>
         <text class="ascendant-dial-ascendant" :x="CX" :y="CY - 26">
           <title>{{ ascendantSign }}</title>
-          {{ ascendantText }}
+          <GlyphText svg :text="ascendantText" />
         </text>
 
         <g class="ascendant-dial-hand" :transform="`rotate(${-(minute / MINUTES) * 360} ${CX} ${CY})`">

@@ -20,6 +20,7 @@ import TimelineWheel from '../components/TimelineWheel.vue'
 import { isTerrestrial, observableBodies } from '../lib/perspectives'
 import { coordColumns, round } from '../lib/format'
 import type { AyanamshaValue, GeoJson } from '../api/types'
+import GlyphText from '../components/GlyphText.vue'
 
 const reference = useReferenceStore()
 const moment = useMomentForm()
@@ -132,7 +133,7 @@ const perPage = usePerPage()
         <b-tab-item v-if="cols.ecliptic" label="Wheel" icon="chart-donut">
           <TimelineWheel :bodies="(data as TimelineResult).bodies" :name-of="bodyName" :terrestrial="isTerrestrial((data as TimelineResult).ps)" :moment="refTime" />
         </b-tab-item>
-        <b-tab-item v-for="body in (data as TimelineResult).bodies" :key="body.key" :label="withBodySymbol(body.key, bodyName(body.key))">
+        <b-tab-item v-for="body in (data as TimelineResult).bodies" :key="body.key" :label="withBodySymbol(body.key, bodyName(body.key))"><template #header><span><GlyphText :text="withBodySymbol(body.key, bodyName(body.key))" /></span></template>
           <b-table :data="body.items" striped narrowed :paginated="body.items.length > perPage" :per-page="perPage" class="jd-table" :row-class="(row: TimelineItem) => (row.jd === referenceJd ? 'is-selected' : '')">
             <template #bottom-left><RowsPerPage /></template>
             <b-table-column field="jd" label="Date-time" v-slot="props"><UtcTime :value="props.row.jd" /></b-table-column>
