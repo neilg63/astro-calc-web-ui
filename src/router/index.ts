@@ -26,8 +26,8 @@ const routes = [
   // Rise / Set by Day and the animation of the paths are tabs of the Rise / Set page.
   { path: '/rise-sets', redirect: { path: '/rise-set', query: { tab: 'days' } } },
   { path: '/rise-set-events', redirect: '/rise-set' },
-  { path: '/transposed-positions', name: 'transposed-positions', component: () => import('../views/TransposedPositionsView.vue'), meta: { label: 'Transposition' } },
-  // Transposed Transits is a tab of the Transposition page.
+  { path: '/transposed-positions', name: 'transposed-positions', component: () => import('../views/TransposedPositionsView.vue'), meta: { label: 'Transpositions' } },
+  // Transposed Transits is a tab of the Transpositions page.
   { path: '/transposed-transits', redirect: { path: '/transposed-positions', query: { tab: 'transits' } } },
   { path: '/stations', name: 'stations', component: () => import('../views/StationsView.vue'), meta: { label: 'Stations' } },
   { path: '/moon-phases', name: 'moon-phases', component: () => import('../views/MoonPhasesView.vue'), meta: { label: 'Moon Phases and Tithis' } },

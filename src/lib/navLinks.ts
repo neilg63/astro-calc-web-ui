@@ -15,7 +15,7 @@ export const ENDPOINT_LINKS: NavLink[] = [
   { to: '/ayanamsha', label: 'Ayanāṃśa Systems', icon: 'orbit-variant', blurb: 'Sidereal offsets' },
   { to: '/rise-set', label: 'Rise and Set', icon: 'weather-sunset-up', blurb: 'Sun and Moon paths in motion, rise, set and transit, and the Indian day' },
   { to: '/moon-phases', label: 'Moon Phases and Tithis', icon: 'moon-waning-crescent', blurb: 'Phases, lunar days, karanas and the cycle in motion' },
-  { to: '/transposed-positions', label: 'Transposition', icon: 'transfer', blurb: 'Historic points in the present sky and their rise and set times' },
+  { to: '/transposed-positions', label: 'Transpositions', icon: 'transfer', blurb: 'Historic points in the present sky and their rise and set times' },
   { to: '/stations', label: 'Stations', icon: 'swap-vertical-bold', blurb: 'Retrograde turning points' },
   { to: '/nakshatras', label: 'Nakshatras', icon: 'star-crescent', blurb: 'Lunar mansions, the birth star, and when each body enters each mansion' },
   { to: '/special-angles', label: 'Special Angles', icon: 'star-david', blurb: 'Indian sphutas, upagrahas and special lagnas, and the Greek lots' },
