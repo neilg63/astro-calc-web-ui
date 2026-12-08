@@ -277,7 +277,7 @@ const perPage = usePerPage()
   <section class="view-page view-stations">
 
   <ControlPanel>
-    <BodySelect v-model="bodies.keys" />
+    <BodySelect v-if="pane === 'stations'" v-model="bodies.keys" />
     <MomentFields :form="moment" />
     <b-field v-if="pane === 'stations'" class="listing-fields" label="Listing" grouped group-multiline>
       <b-field class="listing-mode" label="Listing mode" label-position="on-border">
