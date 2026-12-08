@@ -1,0 +1,528 @@
+<script setup lang="ts">
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { signDmsParts } from '../lib/degrees'
+import { bodyGlyphClass } from '../lib/glyphs'
+import { bodySymbol } from '../lib/bodies'
+import { julToDateParts } from '../lib/julian-date'
+import { round } from '../lib/format'
+import GlyphText from './GlyphText.vue'
+import UtcTime from './UtcTime.vue'
+import DegreeValue from './DegreeValue.vue'
+import type { MotionEvent, MotionSample } from '../api/types'
+
+/**
+ * One retrograde of a body, played as an animation: its path across the sky, ecliptic
+ * longitude against latitude with east on the left, from the day it enters the shadow of the
+ * retrograde to the day it leaves it; and a line of the span, which can be dragged along.
+ *
+ * Everything is drawn from one `/timeline` answer with `stations=1` and `pheno=1`: the
+ * body's samples and the events of its retrograde, and the Sun's samples, which give the
+ * conjunction or opposition in the middle of the loop.
+ */
+interface Series {
+  key: string
+  items: MotionSample[]
+  stations?: MotionEvent[]
+}
+
+const props = defineProps<{
+  /** The body's key and name. */
+  body: string
+  name: string
+  /** The bodies of the timeline: the one on show and the Sun (`su`). */
+  bodies: Series[]
+  /** Whether the pane is on show: the animation rests while it is not. */
+  active: boolean
+}>()
+defineEmits<{ previous: []; next: [] }>()
+
+const W = 760
+/** The chart: the plot's edges within a 760 by 404 drawing. */
+const PLOT = { left: 58, right: 742, top: 18, bottom: 352 }
+const CHART_BOX = `0 0 ${W} 404`
+/** The line of the span. */
+const LINE = { left: 40, right: 720, y: 30 }
+const LINE_BOX = `0 0 ${W} 64`
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+/** The planets inside the Earth's orbit, which pass between it and the Sun as they turn back. */
+const INNER = ['me', 've']
+
+const turn = (a: number) => ((((a + 180) % 360) + 360) % 360) - 180
+const mod360 = (a: number) => ((a % 360) + 360) % 360
+
+/** A sample with its longitude unwrapped, so that a loop over 0° Aries stays in one piece. */
+type Point = MotionSample & { u: number }
+
+const series = computed(() => props.bodies.find((b) => b.key === props.body))
+const sunItems = computed(() => props.bodies.find((b) => b.key === 'su')?.items ?? [])
+const track = computed<Point[]>(() => {
+  const items = series.value?.items ?? []
+  let u = 0
+  return items.map((s, i) => {
+    u = i === 0 ? s.lng : u + turn(s.lng - items[i - 1]!.lng)
+    return { ...s, u }
+  })
+})
+const start = computed(() => track.value[0]?.jd ?? 0)
+const end = computed(() => track.value.at(-1)?.jd ?? 0)
+const days = computed(() => Math.max(end.value - start.value, 0))
+
+/** The two samples either side of a moment, and how far it is from the first to the second. */
+function around<T extends { jd: number }>(list: T[], jd: number): { a: T; b: T; f: number } | null {
+  if (list.length < 2) return null
+  const step = list[1]!.jd - list[0]!.jd
+  const place = Math.min(Math.max((jd - list[0]!.jd) / step, 0), list.length - 1)
+  const i = Math.min(Math.floor(place), list.length - 2)
+  return { a: list[i]!, b: list[i + 1]!, f: place - i }
+}
+const between = (a: number, b: number, f: number) => a + (b - a) * f
+
+/** The body at a moment, read between its samples. */
+function at(jd: number) {
+  const s = around(track.value, jd)
+  if (!s) return { u: 0, lng: 0, lat: 0, speed: 0, sample: null as Point | null }
+  const u = between(s.a.u, s.b.u, s.f)
+  return { u, lng: mod360(u), lat: between(s.a.lat, s.b.lat, s.f), speed: between(s.a.lng_speed, s.b.lng_speed, s.f), sample: s.f < 0.5 ? s.a : s.b }
+}
+/** How far the body's longitude is ahead of the Sun's at a moment, -180° to 180°. */
+function aheadOfSun(jd: number): number | null {
+  const s = around(sunItems.value, jd)
+  if (!s) return null
+  return turn(at(jd).lng - (s.a.lng + turn(s.b.lng - s.a.lng) * s.f))
+}
+
+/** The retrograde on show: the one that starts nearest the middle of the span, with its shadows. */
+const cycle = computed(() => {
+  const events = series.value?.stations ?? []
+  const middle = (start.value + end.value) / 2
+  const starts = events.filter((e) => e.type === 'retro-start' && e.jd >= start.value && e.jd <= end.value)
+  const retroStart = starts.reduce<MotionEvent | null>((best, e) => (!best || Math.abs(e.jd - middle) < Math.abs(best.jd - middle) ? e : best), null)
+  if (!retroStart) return null
+  const retroEnd = events.find((e) => e.type === 'retro-end' && e.jd > retroStart.jd)
+  if (!retroEnd) return null
+  const shadowStart = events.filter((e) => e.type === 'shadow-start' && e.jd < retroStart.jd).at(-1) ?? null
+  const shadowEnd = events.find((e) => e.type === 'shadow-end' && e.jd > retroEnd.jd) ?? null
+  return { shadowStart, retroStart, retroEnd, shadowEnd }
+})
+
+/** When the body is in line with the Sun in the middle of its retrograde: between two samples, where the difference of their longitudes changes sign. */
+const alignment = computed(() => {
+  const c = cycle.value
+  if (!c || !sunItems.value.length) return null
+  const inner = INNER.includes(props.body)
+  const offset = (jd: number) => {
+    const ahead = aheadOfSun(jd)
+    return ahead === null ? null : inner ? ahead : turn(ahead - 180)
+  }
+  const inside = track.value.filter((p) => p.jd >= c.retroStart.jd && p.jd <= c.retroEnd.jd)
+  for (let i = 1; i < inside.length; i++) {
+    const [a, b] = [offset(inside[i - 1]!.jd), offset(inside[i]!.jd)]
+    if (a === null || b === null || a === 0 || a > 0 === b > 0 || Math.abs(a - b) > 90) continue
+    return { jd: between(inside[i - 1]!.jd, inside[i]!.jd, a / (a - b)), label: inner ? 'Inferior conjunction' : 'Opposition' }
+  }
+  return null
+})
+
+interface Marker {
+  key: string
+  label: string
+  jd: number
+  lng: number
+}
+/** The events of the retrograde, in order. */
+const markers = computed<Marker[]>(() => {
+  const c = cycle.value
+  if (!c) return []
+  const list: (Marker | null)[] = [
+    c.shadowStart && { key: 'shadow-start', label: 'Enters shadow', jd: c.shadowStart.jd, lng: c.shadowStart.lng },
+    { key: 'retro-start', label: 'Turns retrograde', jd: c.retroStart.jd, lng: c.retroStart.lng },
+    alignment.value && { key: 'alignment', label: alignment.value.label, jd: alignment.value.jd, lng: at(alignment.value.jd).lng },
+    { key: 'retro-end', label: 'Turns direct', jd: c.retroEnd.jd, lng: c.retroEnd.lng },
+    c.shadowEnd && { key: 'shadow-end', label: 'Leaves shadow', jd: c.shadowEnd.jd, lng: c.shadowEnd.lng },
+  ]
+  return list.filter((m): m is Marker => m !== null && m.jd >= start.value && m.jd <= end.value)
+})
+
+// ---- The chart's scales ----
+
+/** A step for an axis that gives no more than `most` lines over a range. */
+function stepFor(range: number, most: number, steps: number[]): number {
+  return steps.find((s) => range / s <= most) ?? steps.at(-1)!
+}
+const frame = computed(() => {
+  const us = track.value.map((p) => p.u)
+  const lats = track.value.map((p) => p.lat)
+  const [uLow, uHigh] = [Math.min(...us), Math.max(...us)]
+  const [latLow, latHigh] = [Math.min(...lats), Math.max(...lats)]
+  const padU = Math.max((uHigh - uLow) * 0.06, 0.4)
+  const padLat = Math.max((latHigh - latLow) * 0.22, 0.4)
+  return { uMin: uLow - padU, uMax: uHigh + padU, latMin: latLow - padLat, latMax: latHigh + padLat }
+})
+/** East is on the left, as in the sky seen from the northern hemisphere. */
+const x = (u: number) => PLOT.left + ((frame.value.uMax - u) / (frame.value.uMax - frame.value.uMin)) * (PLOT.right - PLOT.left)
+const y = (lat: number) => PLOT.bottom - ((lat - frame.value.latMin) / (frame.value.latMax - frame.value.latMin)) * (PLOT.bottom - PLOT.top)
+/** How much taller a degree of latitude is drawn than a degree of longitude. */
+const stretch = computed(() => {
+  const f = frame.value
+  return (PLOT.bottom - PLOT.top) / (f.latMax - f.latMin) / ((PLOT.right - PLOT.left) / (f.uMax - f.uMin))
+})
+
+/** A longitude by sign to the degree, the symbol as text and not as an emoji: `05° ♏`. */
+function signDegree(lng: number): string {
+  const p = signDmsParts(mod360(lng))
+  return `${p.deg}° ${p.symbol}︎`
+}
+const lngTicks = computed(() => {
+  const f = frame.value
+  const step = stepFor(f.uMax - f.uMin, 9, [1, 2, 5, 10, 15, 30])
+  const ticks: { x: number; label: string; edge: boolean }[] = []
+  for (let u = Math.ceil(f.uMin / step) * step; u <= f.uMax; u += step) ticks.push({ x: x(u), label: signDegree(u), edge: mod360(u) % 30 === 0 })
+  return ticks
+})
+const latTicks = computed(() => {
+  const f = frame.value
+  const step = stepFor(f.latMax - f.latMin, 7, [0.1, 0.2, 0.5, 1, 2, 5])
+  const ticks: { y: number; label: string; ecliptic: boolean }[] = []
+  for (let n = Math.ceil(f.latMin / step); n * step <= f.latMax; n++) {
+    const lat = n * step
+    ticks.push({ y: y(lat), label: `${lat > 0 ? '+' : ''}${Number(lat.toFixed(1))}°`, ecliptic: n === 0 })
+  }
+  return ticks
+})
+
+/** The degrees the body passes three times, between the two stations: a band down the chart. */
+const zone = computed(() => {
+  const c = cycle.value
+  if (!c) return null
+  const [a, b] = [x(at(c.retroStart.jd).u), x(at(c.retroEnd.jd).u)]
+  return { x: Math.min(a, b), width: Math.abs(a - b) }
+})
+
+// ---- The path ----
+
+type Phase = 'direct' | 'pre' | 'retro' | 'post'
+const PHASE_LABELS: Record<Phase, string> = { direct: 'Direct', pre: 'Direct, in the pre-shadow', retro: 'Retrograde', post: 'Direct, in the post-shadow' }
+function phaseAt(jd: number): Phase {
+  const c = cycle.value
+  if (!c) return 'direct'
+  if (jd >= c.retroStart.jd && jd <= c.retroEnd.jd) return 'retro'
+  if (c.shadowStart && jd >= c.shadowStart.jd && jd < c.retroStart.jd) return 'pre'
+  if (c.shadowEnd && jd > c.retroEnd.jd && jd <= c.shadowEnd.jd) return 'post'
+  return 'direct'
+}
+/** The path in stretches, each of one phase, meeting exactly at the events. */
+const stretches = computed(() => {
+  const c = cycle.value
+  const cuts = [start.value, c?.shadowStart?.jd, c?.retroStart.jd, c?.retroEnd.jd, c?.shadowEnd?.jd, end.value]
+    .filter((jd): jd is number => typeof jd === 'number' && jd >= start.value && jd <= end.value)
+    .sort((a, b) => a - b)
+  const list: { phase: Phase; points: string; arrow: string }[] = []
+  for (let i = 1; i < cuts.length; i++) {
+    const [from, to] = [cuts[i - 1]!, cuts[i]!]
+    if (to - from <= 0) continue
+    const jds = [from, ...track.value.filter((p) => p.jd > from && p.jd < to).map((p) => p.jd), to]
+    const points = jds.map((jd) => at(jd)).map((p) => `${x(p.u).toFixed(1)},${y(p.lat).toFixed(1)}`)
+    // An arrowhead half way along, pointing the way the body moves.
+    const middle = (from + to) / 2
+    const [p, q] = [at(middle - 0.05), at(middle + 0.05)]
+    const angle = (Math.atan2(y(q.lat) - y(p.lat), x(q.u) - x(p.u)) * 180) / Math.PI
+    list.push({ phase: phaseAt(middle), points: points.join(' '), arrow: `translate(${x(at(middle).u).toFixed(1)} ${y(at(middle).lat).toFixed(1)}) rotate(${angle.toFixed(1)})` })
+  }
+  return list
+})
+
+/** A dot on the path at the start of each day, or of every few in a long span. */
+const dayDots = computed(() => {
+  const step = stepFor(days.value, 60, [1, 2, 5, 10, 20])
+  const dots: { x: number; y: number }[] = []
+  for (let jd = Math.ceil((start.value + 0.5) / step) * step - 0.5; jd <= end.value; jd += step) {
+    const p = at(jd)
+    dots.push({ x: x(p.u), y: y(p.lat) })
+  }
+  return { step, dots }
+})
+
+function shortDate(jd: number, year = false): string {
+  const parts = julToDateParts(jd)
+  return parts ? `${parts.day} ${MONTHS[parts.month - 1]}${year ? ` ${parts.year}` : ''}` : ''
+}
+
+interface Box {
+  left: number
+  top: number
+  right: number
+  bottom: number
+}
+const overlap = (a: Box, b: Box) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top))
+
+/**
+ * The events on the chart, each with a label set where it covers neither another label nor
+ * the path: the places round the point are tried in turn and the least crowded one is taken.
+ */
+const callouts = computed(() => {
+  const path = track.value.map((p) => ({ x: x(p.u), y: y(p.lat) }))
+  const points = markers.value.map((m) => ({ ...m, px: x(at(m.jd).u), py: y(at(m.jd).lat), date: shortDate(m.jd) }))
+  const placed: Box[] = []
+  return points.map((m) => {
+    const width = Math.max(m.label.length, m.date.length) * 6.4 + 10
+    const height = 30
+    let best: { box: Box; cost: number } | null = null
+    for (const reach of [16, 30, 46, 64]) {
+      for (let k = 0; k < 8; k++) {
+        const angle = (k * Math.PI) / 4
+        const cx = m.px + Math.cos(angle) * (reach + width / 2) * (k % 2 ? 0.75 : 1)
+        const cy = m.py - Math.sin(angle) * (reach + height / 2)
+        const box = { left: cx - width / 2, top: cy - height / 2, right: cx + width / 2, bottom: cy + height / 2 }
+        const outside = Math.max(0, PLOT.left - box.left) + Math.max(0, box.right - PLOT.right) + Math.max(0, PLOT.top - box.top) + Math.max(0, box.bottom - PLOT.bottom)
+        const onPath = path.filter((p) => p.x > box.left - 4 && p.x < box.right + 4 && p.y > box.top - 4 && p.y < box.bottom + 4).length
+        const onPoints = points.filter((p) => p.px > box.left - 8 && p.px < box.right + 8 && p.py > box.top - 8 && p.py < box.bottom + 8).length
+        const cost = outside * 50 + placed.reduce((sum, other) => sum + overlap(box, other), 0) * 5 + onPath * 40 + onPoints * 400 + reach
+        if (!best || cost < best.cost) best = { box, cost }
+      }
+    }
+    const box = best!.box
+    placed.push(box)
+    const [cx, cy] = [(box.left + box.right) / 2, (box.top + box.bottom) / 2]
+    // The leader runs from the point to the nearest part of the label's edge.
+    const edge = { x: Math.min(Math.max(m.px, box.left), box.right), y: Math.min(Math.max(m.py, box.top), box.bottom) }
+    return { ...m, box, cx, cy, edge }
+  })
+})
+
+// ---- The moment on show ----
+
+/** Days from the start of the span to the moment on show. */
+const day = ref(0)
+const jd = computed(() => start.value + day.value)
+const now = computed(() => {
+  const p = at(jd.value)
+  const ahead = aheadOfSun(jd.value)
+  const sunU = ahead === null ? null : p.u - ahead
+  const f = frame.value
+  return {
+    ...p,
+    x: x(p.u),
+    y: y(p.lat),
+    phase: phaseAt(jd.value),
+    pheno: p.sample?.pheno ?? null,
+    ahead,
+    /** The Sun, where it is within the chart: it moves along the ecliptic. */
+    sun: sunU !== null && sunU > f.uMin && sunU < f.uMax && f.latMin < 0 && f.latMax > 0 ? { x: x(sunU), y: y(0) } : null,
+  }
+})
+const elongation = computed(() => {
+  const value = now.value.pheno?.elongation
+  if (typeof value !== 'number') return ''
+  return `${Math.abs(value).toFixed(1)}° ${value >= 0 ? 'east (evening)' : 'west (morning)'}`
+})
+
+// ---- The line of the span ----
+
+const lineX = (d: number) => LINE.left + (days.value ? d / days.value : 0) * (LINE.right - LINE.left)
+const bands = computed(() => {
+  const c = cycle.value
+  if (!c) return []
+  const clip = (at: number | undefined, fallback: number) => lineX(Math.min(Math.max((at ?? fallback) - start.value, 0), days.value))
+  return [
+    { phase: 'pre', from: clip(c.shadowStart?.jd, c.retroStart.jd), to: clip(c.retroStart.jd, 0) },
+    { phase: 'retro', from: clip(c.retroStart.jd, 0), to: clip(c.retroEnd.jd, 0) },
+    { phase: 'post', from: clip(c.retroEnd.jd, 0), to: clip(c.shadowEnd?.jd, c.retroEnd.jd) },
+  ].filter((b) => b.to > b.from)
+})
+/** The first day of each month in the span. */
+const monthTicks = computed(() => {
+  const ticks: { x: number; label: string }[] = []
+  const first = julToDateParts(start.value)
+  if (!first) return ticks
+  for (let n = 1; n < 60; n++) {
+    const month = first.month - 1 + n
+    const at = Date.UTC(first.year, month, 1) / 86_400_000 + 2_440_587.5
+    if (at > end.value) break
+    const year = first.year + Math.floor(month / 12)
+    ticks.push({ x: lineX(at - start.value), label: `${MONTHS[((month % 12) + 12) % 12]}${month % 12 === 0 ? ` ${year}` : ''}` })
+  }
+  // A long span names every other month, or fewer.
+  const every = Math.ceil(ticks.length / 12)
+  return ticks.map((t, i) => ({ ...t, label: i % every === 0 ? t.label : '' }))
+})
+
+// Playing: days of the span per second of the clock.
+const speed = ref(4)
+const playing = ref(typeof matchMedia !== 'function' || !matchMedia('(prefers-reduced-motion: reduce)').matches)
+let frameId = 0
+let last: number | null = null
+
+function tick(time: number) {
+  if (last !== null && days.value) {
+    day.value += ((time - last) / 1000) * speed.value
+    if (day.value > days.value) day.value = 0
+  }
+  last = time
+  frameId = requestAnimationFrame(tick)
+}
+watch(
+  () => playing.value && props.active && days.value > 0,
+  (run) => {
+    cancelAnimationFrame(frameId)
+    last = null
+    if (run) frameId = requestAnimationFrame(tick)
+  },
+  { immediate: true },
+)
+// Another span starts from its beginning, at a pace that plays it through in about fifteen seconds.
+watch(
+  [start, end],
+  () => {
+    day.value = 0
+    speed.value = Math.min(Math.max(Math.round(days.value / 15), 1), 30)
+  },
+  { immediate: true },
+)
+onBeforeUnmount(() => cancelAnimationFrame(frameId))
+
+// The line of the span can be dragged along, which stops the playing.
+const line = ref<SVGSVGElement | null>(null)
+let dragging = false
+function seek(event: PointerEvent) {
+  const box = line.value?.getBoundingClientRect()
+  if (!box) return
+  const at = ((event.clientX - box.left) / box.width) * W
+  day.value = Math.max(0, Math.min(days.value, ((at - LINE.left) / (LINE.right - LINE.left)) * days.value))
+}
+function onDown(event: PointerEvent) {
+  dragging = true
+  playing.value = false
+  line.value?.setPointerCapture(event.pointerId)
+  seek(event)
+}
+function onMove(event: PointerEvent) {
+  if (dragging) seek(event)
+}
+function onKey(event: KeyboardEvent) {
+  const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0
+  if (!step) return
+  event.preventDefault()
+  playing.value = false
+  day.value = Math.max(0, Math.min(days.value, day.value + step * (event.shiftKey ? 5 : 0.25)))
+}
+/** Shows the moment of an event. */
+function show(marker: Marker) {
+  playing.value = false
+  day.value = Math.max(0, Math.min(days.value, marker.jd - start.value))
+}
+</script>
+
+<template>
+  <div v-if="cycle && track.length > 1" class="retro-loop">
+    <div class="retro-loop-controls">
+      <b-button size="is-small" :icon-left="playing ? 'pause' : 'play'" @click="playing = !playing">{{ playing ? 'Pause' : 'Play' }}</b-button>
+      <label class="retro-loop-speed">
+        Speed
+        <input v-model.number="speed" type="range" min="1" max="30" aria-label="Days of the span played each second" />
+        <span class="retro-loop-speed-value">{{ speed }} d / s</span>
+      </label>
+      <span class="retro-loop-steps">
+        <b-button size="is-small" icon-left="chevron-left" @click="$emit('previous')">Previous</b-button>
+        <b-button size="is-small" icon-right="chevron-right" @click="$emit('next')">Next</b-button>
+      </span>
+    </div>
+
+    <dl class="retro-loop-readout">
+      <div><dt>Time</dt><dd><UtcTime :value="jd" /></dd></div>
+      <div><dt>Longitude</dt><dd><DegreeValue :value="now.lng" /></dd></div>
+      <div><dt>Latitude</dt><dd>{{ now.lat > 0 ? '+' : '' }}{{ round(now.lat, 2) }}°</dd></div>
+      <div><dt>Speed</dt><dd>{{ now.speed > 0 ? '+' : '' }}{{ round(now.speed, 3) }}° / day</dd></div>
+      <div><dt>Motion</dt><dd :class="`retro-loop-phase is-${now.phase}`">{{ PHASE_LABELS[now.phase] }}</dd></div>
+      <div v-if="elongation"><dt>Elongation</dt><dd>{{ elongation }}</dd></div>
+      <div v-if="now.pheno"><dt>Illuminated</dt><dd>{{ (now.pheno.illuminated * 100).toFixed(1) }}%</dd></div>
+      <div v-if="now.pheno && now.pheno.magnitude !== null"><dt>Magnitude</dt><dd>{{ now.pheno.magnitude > 0 ? '+' : '' }}{{ round(now.pheno.magnitude, 1) }}</dd></div>
+    </dl>
+
+    <svg class="retro-loop-chart" :viewBox="CHART_BOX" role="img" :aria-label="`The path of ${name} through its retrograde: ecliptic longitude against latitude`">
+      <rect v-if="zone" class="retro-loop-zone" :x="zone.x" :y="PLOT.top" :width="zone.width" :height="PLOT.bottom - PLOT.top" />
+      <g v-for="tick in lngTicks" :key="`x${tick.x}`">
+        <line class="retro-loop-grid" :class="{ 'is-sign-edge': tick.edge }" :x1="tick.x" :x2="tick.x" :y1="PLOT.top" :y2="PLOT.bottom" />
+        <text class="retro-loop-label" :x="tick.x" :y="PLOT.bottom + 14"><GlyphText svg :text="tick.label" /></text>
+      </g>
+      <g v-for="tick in latTicks" :key="`y${tick.y}`">
+        <line class="retro-loop-grid" :class="{ 'is-ecliptic': tick.ecliptic }" :x1="PLOT.left" :x2="PLOT.right" :y1="tick.y" :y2="tick.y" />
+        <text class="retro-loop-label is-end" :x="PLOT.left - 6" :y="tick.y">{{ tick.label }}</text>
+      </g>
+      <rect class="retro-loop-frame" :x="PLOT.left" :y="PLOT.top" :width="PLOT.right - PLOT.left" :height="PLOT.bottom - PLOT.top" />
+      <text class="retro-loop-label" :x="(PLOT.left + PLOT.right) / 2" :y="PLOT.bottom + 36">
+        Ecliptic longitude (geocentric, tropical), east on the left · latitude drawn {{ stretch >= 1.15 ? `${stretch.toFixed(1)} times taller` : 'to the same scale' }}
+      </text>
+      <text class="retro-loop-label" :transform="`translate(14 ${(PLOT.top + PLOT.bottom) / 2}) rotate(-90)`">Ecliptic latitude</text>
+
+      <g v-for="(part, i) in stretches" :key="i" class="retro-loop-stretch" :class="`is-${part.phase}`">
+        <polyline class="retro-loop-path" :points="part.points" />
+        <path class="retro-loop-arrow" d="M5 0L-4 -4L-4 4Z" :transform="part.arrow" />
+      </g>
+      <circle v-for="(dot, i) in dayDots.dots" :key="`d${i}`" class="retro-loop-day" :cx="dot.x" :cy="dot.y" r="1.5" />
+
+      <g v-for="m in callouts" :key="m.key" class="retro-loop-callout" :class="`is-${m.key}`" @click="show(m)">
+        <title>{{ m.label }}, {{ shortDate(m.jd, true) }}: show this moment</title>
+        <line class="retro-loop-leader" :x1="m.px" :y1="m.py" :x2="m.edge.x" :y2="m.edge.y" />
+        <rect class="retro-loop-callout-box" :x="m.box.left" :y="m.box.top" :width="m.box.right - m.box.left" :height="m.box.bottom - m.box.top" rx="3" />
+        <text class="retro-loop-callout-name" :x="m.cx" :y="m.cy - 7">{{ m.label }}</text>
+        <text class="retro-loop-callout-date" :x="m.cx" :y="m.cy + 7">{{ m.date }}</text>
+        <circle class="retro-loop-event" :cx="m.px" :cy="m.py" r="4.5" />
+      </g>
+
+      <circle v-if="now.sun" class="retro-loop-sun" :cx="now.sun.x" :cy="now.sun.y" r="8"><title>The Sun</title></circle>
+      <g class="retro-loop-body" :class="`is-${now.phase}`" :transform="`translate(${now.x} ${now.y})`">
+        <circle r="10" />
+        <text><tspan :class="bodyGlyphClass(body)">{{ bodySymbol(body) || name.slice(0, 2) }}</tspan></text>
+      </g>
+    </svg>
+
+    <svg
+      ref="line"
+      class="retro-loop-chart is-line"
+      :viewBox="LINE_BOX"
+      role="img"
+      :aria-label="`The ${Math.round(days)} days of the span, with the shadows and the retrograde`"
+      @pointerdown="onDown"
+      @pointermove="onMove"
+      @pointerup="dragging = false"
+      @pointercancel="dragging = false"
+    >
+      <line class="retro-loop-line" :x1="LINE.left" :x2="LINE.right" :y1="LINE.y" :y2="LINE.y" />
+      <line v-for="band in bands" :key="band.phase" class="retro-loop-line" :class="`is-${band.phase}`" :x1="band.from" :x2="band.to" :y1="LINE.y" :y2="LINE.y" />
+      <g v-for="(tick, i) in monthTicks" :key="i">
+        <line class="retro-loop-grid" :x1="tick.x" :x2="tick.x" :y1="LINE.y + 6" :y2="LINE.y + 12" />
+        <text class="retro-loop-label" :x="tick.x" :y="LINE.y + 22">{{ tick.label }}</text>
+      </g>
+      <circle v-for="m in markers" :key="m.key" class="retro-loop-event" :cx="lineX(m.jd - start)" :cy="LINE.y" r="3.5" />
+      <circle
+        class="retro-loop-handle"
+        :cx="lineX(day)"
+        :cy="LINE.y"
+        r="8"
+        tabindex="0"
+        role="slider"
+        aria-label="Moment shown"
+        :aria-valuemin="0"
+        :aria-valuemax="Math.round(days)"
+        :aria-valuenow="Math.round(day)"
+        :aria-valuetext="shortDate(jd, true)"
+        @keydown="onKey"
+      />
+    </svg>
+
+    <ul class="retro-loop-legend">
+      <li class="is-pre">Direct, in the pre-shadow</li>
+      <li class="is-retro">Retrograde</li>
+      <li class="is-post">Direct, in the post-shadow</li>
+      <li class="is-zone">The degrees passed three times</li>
+      <li class="is-day">{{ dayDots.step === 1 ? 'Each day' : `Every ${dayDots.step} days` }}, at 00:00 UTC</li>
+    </ul>
+
+    <b-table class="retro-loop-events jd-table" :data="markers" narrowed striped @click="show">
+      <b-table-column field="label" label="Event" v-slot="row"><span class="retro-loop-event-name" :class="`is-${row.row.key}`">{{ row.row.label }}</span></b-table-column>
+      <b-table-column field="jd" label="When" v-slot="row"><UtcTime :value="row.row.jd" /></b-table-column>
+      <b-table-column field="lng" label="Longitude" v-slot="row"><DegreeValue :value="row.row.lng" /></b-table-column>
+    </b-table>
+  </div>
+  <p v-else class="retro-loop-none">No retrograde of {{ name }} falls within this span.</p>
+</template>

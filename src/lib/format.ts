@@ -50,6 +50,17 @@ export function formatDuration(days: number | null | undefined): string {
   return `${sign}${wholeDays > 0 ? `${wholeDays}d ` : ''}${clock}`
 }
 
+/**
+ * A length of time in days as days, hours and minutes, rounded to the nearest minute:
+ * `1d 3h 48m`. The days are left out of a span under a day: `3h 48m`. `—` when there is none.
+ */
+export function formatDaysHoursMinutes(days: number | null | undefined): string {
+  if (days === null || days === undefined || !Number.isFinite(days)) return '—'
+  const total = Math.round(Math.abs(days) * 1440)
+  const wholeDays = Math.floor(total / 1440)
+  return `${days < 0 && total > 0 ? '-' : ''}${wholeDays > 0 ? `${wholeDays}d ` : ''}${Math.floor((total % 1440) / 60)}h ${total % 60}m`
+}
+
 /** The time between two Julian Days, as [`formatDuration`] gives it; `—` unless both are known. */
 export function formatJdSpan(start: number | null | undefined, end: number | null | undefined): string {
   return start == null || end == null ? '—' : formatDuration(end - start)

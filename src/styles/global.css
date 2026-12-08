@@ -72,6 +72,7 @@
  *                   .longitude-timeline-table, .is-retrograde (a longitude that is decreasing),
  *                   .station-event (an event on Stations: .is-peak, .is-retro-start, .is-retro-peak,
  *                   .is-retro-end; the start and end of a retrograde are italic and teal),
+ *                   .station-duration (a length of time in the Stations table: a phase, or the wait for the next station),
  *                   tr.is-nearest (the Stations row nearest the moment, in bold);
  *                   tr.phase-1 to tr.phase-4 (Moon Phases rows: new moon, first quarter, full moon, last quarter;
  *                   new moon in the accent colour, full moon in bold),
@@ -93,6 +94,20 @@
  *                   .moon-cycle-sun (.is-down below the horizon), .moon-cycle-ground, .moon-cycle-altitude,
  *                   .moon-cycle-horizon, .moon-cycle-compass, .moon-cycle-trail, .moon-cycle-line (.is-played),
  *                   .moon-cycle-handle);
+ *                   .stations-panes (the two panes of Stations), .retro-loop-bodies (the buttons that choose the body drawn),
+ *                   .retro-loop-title, .retro-loop-none (no retrograde to show),
+ *                   .retro-loop (the Retrograde Loop animation: .retro-loop-controls with .retro-loop-speed, its value in
+ *                   .retro-loop-speed-value, and .retro-loop-steps, the buttons to the retrograde before and after;
+ *                   .retro-loop-readout, a grid of label and value pairs, with .retro-loop-phase (.is-direct, .is-pre,
+ *                   .is-retro, .is-post) for the motion; .retro-loop-chart, the path, and .retro-loop-chart.is-line, the span below:
+ *                   .retro-loop-zone (the band of degrees passed three times), .retro-loop-grid (.is-sign-edge, .is-ecliptic),
+ *                   .retro-loop-frame, .retro-loop-label (.is-end), .retro-loop-stretch (.is-direct, .is-pre, .is-retro, .is-post)
+ *                   holding a .retro-loop-path and a .retro-loop-arrow, .retro-loop-day (a dot for a day),
+ *                   .retro-loop-callout (.is-<event>) with .retro-loop-leader, .retro-loop-callout-box, .retro-loop-callout-name,
+ *                   .retro-loop-callout-date and .retro-loop-event (the event's dot), .retro-loop-sun, .retro-loop-body (the moving
+ *                   body: a disc and its glyph), .retro-loop-line (.is-pre, .is-retro, .is-post), .retro-loop-handle;
+ *                   .retro-loop-legend (li.is-pre, .is-retro, .is-post, .is-zone, .is-day), .retro-loop-events (the table of
+ *                   events) and .retro-loop-event-name);
  *                   .rise-set-tabs (Rise and Set: the Sun and Moon Paths, Rise / Set, By Day and Indian Day panes);
  *                   .transposed-tabs (Transpositions: the Positions and Transits panes);
  *                   .nakshatra-tabs (Nakshatras: the Nakshatras and Timeline panes);
@@ -2722,6 +2737,318 @@ html.has-maximised-view {
 #app .moon-cycle-handle:focus-visible {
   outline: 2px solid var(--acw-accent);
   outline-offset: 2px;
+}
+
+/* ---- Stations: the Retrograde Loop animation ---- */
+
+#app {
+  --acw-retro-shadow: #ef9f27;
+  --acw-retro: #d85a30;
+}
+
+#app .retro-loop-bodies {
+  margin-bottom: 0.5em;
+}
+
+#app .retro-loop-none {
+  color: var(--acw-text-muted);
+}
+
+#app .retro-loop {
+  max-width: 980px;
+}
+
+#app .retro-loop-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75em;
+  font-size: 0.85em;
+  color: var(--acw-text-muted);
+}
+
+#app .retro-loop-speed {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+}
+
+#app .retro-loop-speed input {
+  width: 9em;
+  accent-color: var(--acw-accent);
+}
+
+#app .retro-loop-speed-value {
+  min-width: 4.5em;
+  font-variant-numeric: tabular-nums;
+}
+
+#app .retro-loop-steps {
+  display: flex;
+  gap: 0.4em;
+  margin-left: auto;
+}
+
+#app .retro-loop-readout {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(13.5em, 1fr));
+  gap: 0.15em 1em;
+  margin: 0.5em 0;
+  font-size: 0.85em;
+  font-variant-numeric: tabular-nums;
+}
+
+#app .retro-loop-readout div {
+  display: flex;
+  gap: 0.4em;
+  white-space: nowrap;
+}
+
+#app .retro-loop-readout dt {
+  color: var(--acw-text-muted);
+}
+
+#app .retro-loop-readout dd {
+  margin: 0;
+}
+
+#app .retro-loop-phase.is-pre,
+#app .retro-loop-phase.is-post {
+  color: var(--acw-retro-shadow);
+}
+
+#app .retro-loop-phase.is-retro {
+  color: var(--acw-retro);
+  font-style: italic;
+}
+
+#app .retro-loop-chart {
+  display: block;
+  width: 100%;
+  user-select: none;
+}
+
+#app .retro-loop-chart.is-line {
+  touch-action: none;
+  cursor: pointer;
+}
+
+#app .retro-loop-chart text {
+  text-anchor: middle;
+  dominant-baseline: central;
+  fill: currentColor;
+  font-size: 11.5px;
+}
+
+#app .retro-loop-chart .retro-loop-label {
+  fill: var(--acw-text-muted);
+  font-size: 11px;
+}
+
+#app .retro-loop-chart .retro-loop-label.is-end {
+  text-anchor: end;
+}
+
+#app .retro-loop-zone {
+  fill: var(--acw-retro-shadow);
+  opacity: 0.1;
+}
+
+#app .retro-loop-grid {
+  stroke: var(--acw-border);
+  stroke-width: 0.6;
+}
+
+#app .retro-loop-grid.is-sign-edge {
+  stroke: var(--acw-text-muted);
+  stroke-width: 1;
+  stroke-dasharray: 2 3;
+}
+
+#app .retro-loop-grid.is-ecliptic {
+  stroke: var(--acw-text-muted);
+  stroke-width: 0.9;
+  stroke-dasharray: 6 4;
+}
+
+#app .retro-loop-frame {
+  fill: none;
+  stroke: var(--acw-panel-border);
+  stroke-width: 0.8;
+}
+
+#app .retro-loop-path {
+  fill: none;
+  stroke: var(--acw-text-muted);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+#app .retro-loop-arrow {
+  fill: var(--acw-text-muted);
+}
+
+#app .retro-loop-stretch.is-pre .retro-loop-path,
+#app .retro-loop-stretch.is-post .retro-loop-path {
+  stroke: var(--acw-retro-shadow);
+  stroke-width: 2.4;
+}
+
+#app .retro-loop-stretch.is-pre .retro-loop-arrow,
+#app .retro-loop-stretch.is-post .retro-loop-arrow {
+  fill: var(--acw-retro-shadow);
+}
+
+#app .retro-loop-stretch.is-retro .retro-loop-path {
+  stroke: var(--acw-retro);
+  stroke-width: 2.8;
+}
+
+#app .retro-loop-stretch.is-retro .retro-loop-arrow {
+  fill: var(--acw-retro);
+}
+
+#app .retro-loop-day {
+  fill: var(--acw-bg);
+  stroke: var(--acw-text-muted);
+  stroke-width: 0.7;
+}
+
+#app .retro-loop-callout {
+  cursor: pointer;
+}
+
+#app .retro-loop-leader {
+  stroke: var(--acw-text-muted);
+  stroke-width: 0.8;
+}
+
+#app .retro-loop-callout-box {
+  fill: var(--acw-bg);
+  fill-opacity: 0.88;
+  stroke: var(--acw-border);
+  stroke-width: 0.8;
+}
+
+#app .retro-loop-callout:hover .retro-loop-callout-box {
+  stroke: var(--acw-accent);
+}
+
+#app .retro-loop-chart .retro-loop-callout-name {
+  font-weight: 600;
+}
+
+#app .retro-loop-chart .retro-loop-callout-date {
+  fill: var(--acw-text-muted);
+  font-size: 11px;
+}
+
+#app .retro-loop-event {
+  fill: var(--acw-bg);
+  stroke: currentColor;
+  stroke-width: 1.6;
+}
+
+#app .retro-loop-sun {
+  fill: #ef9f27;
+  opacity: 0.85;
+}
+
+#app .retro-loop-body circle {
+  fill: var(--acw-bg);
+  stroke: var(--acw-accent);
+  stroke-width: 2;
+}
+
+#app .retro-loop-body.is-retro circle {
+  stroke: var(--acw-retro);
+}
+
+#app .retro-loop-chart .retro-loop-body text {
+  font-size: 13px;
+}
+
+#app .retro-loop-line {
+  stroke: var(--acw-border);
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+
+#app .retro-loop-line.is-pre,
+#app .retro-loop-line.is-post {
+  stroke: var(--acw-retro-shadow);
+  stroke-linecap: butt;
+  stroke-width: 6;
+}
+
+#app .retro-loop-line.is-retro {
+  stroke: var(--acw-retro);
+  stroke-linecap: butt;
+  stroke-width: 6;
+}
+
+#app .retro-loop-handle {
+  fill: var(--acw-accent);
+  stroke: var(--acw-bg);
+  stroke-width: 2;
+  cursor: grab;
+}
+
+#app .retro-loop-handle:focus-visible {
+  outline: 2px solid var(--acw-accent);
+  outline-offset: 2px;
+}
+
+#app .retro-loop-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2em 1.4em;
+  margin: 0.25em 0 0.9em;
+  font-size: 0.8em;
+  color: var(--acw-text-muted);
+  list-style: none;
+}
+
+#app .retro-loop-legend li::before {
+  content: '';
+  display: inline-block;
+  width: 1.4em;
+  height: 0.25em;
+  margin-right: 0.45em;
+  vertical-align: middle;
+  background: var(--acw-retro-shadow);
+}
+
+#app .retro-loop-legend li.is-retro::before {
+  background: var(--acw-retro);
+}
+
+#app .retro-loop-legend li.is-zone::before {
+  height: 0.9em;
+  opacity: 0.25;
+}
+
+#app .retro-loop-legend li.is-day::before {
+  width: 0.45em;
+  height: 0.45em;
+  border: 1px solid var(--acw-text-muted);
+  border-radius: 50%;
+  background: none;
+}
+
+#app .retro-loop-events {
+  max-width: 34em;
+}
+
+#app .retro-loop-events tr {
+  cursor: pointer;
+}
+
+#app .retro-loop-event-name.is-retro-start,
+#app .retro-loop-event-name.is-retro-end {
+  font-style: italic;
+  color: var(--acw-accent);
 }
 
 /* ---- Rise and Set: the Paths animation ---- */

@@ -5,6 +5,7 @@ import RowsPerPage from '../components/RowsPerPage.vue'
 import { withBodySymbol } from '../lib/bodies'
 import RunButton from '../components/RunButton.vue'
 import { computed, reactive, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { useEndpoint } from '../api/useEndpoint'
 import { useMomentForm } from '../lib/queryForms'
 import { currentJulianDay, dateTimeStringToJul, julToIsoDateTime } from '../lib/julian-date'
@@ -13,9 +14,11 @@ import MomentFields from '../components/MomentFields.vue'
 import BodySelect from '../components/BodySelect.vue'
 import UtcTime from '../components/UtcTime.vue'
 import ResultPanel from '../components/ResultPanel.vue'
-import { round } from '../lib/format'
-import type { Moment, StationsForBody } from '../api/types'
+import { formatDaysHoursMinutes, round } from '../lib/format'
+import { useDateFormat } from '../lib/dateFormat'
+import type { Moment, MotionEvent, MotionSample, StationsForBody } from '../api/types'
 import GlyphText from '../components/GlyphText.vue'
+import RetrogradeLoop from '../components/RetrogradeLoop.vue'
 
 const OUTER_PLANETS = ['me', 've', 'ma', 'ju', 'sa', 'ur', 'ne', 'pl']
 const YEAR_DAYS = 365.25
@@ -33,6 +36,25 @@ const EVENT_LABELS: Record<string, string> = {
   'retro-peak': 'Peak retrograde',
   'retro-end': 'Retrograde end',
 }
+
+/**
+ * The page's two panes: one retrograde of one body drawn as its path across the sky (the
+ * first, shown by default), and the listing of each body's stations. The pane in force is in
+ * the address (`?tab=stations`).
+ */
+const TABS = [
+  { key: 'loop', label: 'Retrograde Loop', icon: 'play-circle-outline' },
+  { key: 'stations', label: 'Table', icon: 'format-list-bulleted' },
+] as const
+const route = useRoute()
+const router = useRouter()
+const activePane = computed({
+  get: () => Math.max(TABS.findIndex((t) => t.key === route.query.tab), 0),
+  set: (index: number) => {
+    router.replace({ query: { ...route.query, tab: index > 0 ? TABS[index]?.key : undefined } })
+  },
+})
+const pane = computed(() => TABS[activePane.value]!.key)
 
 const reference = useReferenceStore()
 const moment = useMomentForm()
@@ -121,10 +143,123 @@ function rowClass(body: StationsForBody) {
   return (row: { jd: number; type: string }) => `is-${row.type}${nearest && row.jd === nearest.jd ? ' is-nearest' : ''}`
 }
 
+// ---- The retrograde loop ----
+
+/**
+ * Days from one retrograde of a body to its next, roughly: the survey for a retrograde looks
+ * this far ahead, and the step to the one before goes this far back.
+ */
+const SYNODIC_DAYS: Record<string, number> = { me: 116, ve: 584, ma: 780, ju: 399, sa: 378, ur: 370, ne: 368, pl: 367 }
+const OTHER_SYNODIC_DAYS = 520
+/** The survey starts this many days before its moment, to catch a shadow already entered. */
+const SURVEY_BEFORE = 30
+
+interface LoopBody {
+  key: string
+  items: MotionSample[]
+  stations?: MotionEvent[]
+}
+interface LoopResult {
+  start_date: Moment
+  bodies: LoopBody[]
+}
+/** A sparse timeline that lists the retrogrades round a moment, then the one chosen in full. */
+const surveyQuery = useEndpoint<LoopResult>('/timeline')
+const loopQuery = useEndpoint<LoopResult>('/timeline')
+/** The body drawn, and the moment its retrograde is looked for at when that is not the page's. */
+const loop = reactive({ body: '', anchor: null as number | null })
+/** The bodies offered: those chosen in the form, or the planets when none of them is. */
+const loopBodies = computed(() => (bodies.keys.length ? bodies.keys : OUTER_PLANETS))
+const loopBody = computed(() => (loopBodies.value.includes(loop.body) ? loop.body : loopBodies.value[0]!))
+/** The retrograde on show, from its shadow's start to its end. */
+const loopCycle = ref<{ from: number; start: number; end: number; to: number } | null>(null)
+const loopMissing = ref(false)
+
+/** The retrogrades in a survey's answer, each from the start of its shadow to the end. */
+function cyclesOf(result: LoopResult | null, body: string) {
+  const events = result?.bodies.find((b) => b.key === body)?.stations ?? []
+  return events
+    .filter((e) => e.type === 'retro-start')
+    .flatMap((s) => {
+      const e = events.find((x) => x.type === 'retro-end' && x.jd > s.jd)
+      if (!e) return []
+      const from = events.filter((x) => x.type === 'shadow-start' && x.jd < s.jd).at(-1)?.jd ?? s.jd
+      const to = events.find((x) => x.type === 'shadow-end' && x.jd > e.jd)?.jd ?? e.jd
+      return [{ from, start: s.jd, end: e.jd, to }]
+    })
+}
+
+async function submitLoop() {
+  const body = loopBody.value
+  const at = loop.anchor ?? momentJd()
+  const from = jd6(at - SURVEY_BEFORE)
+  // One sample in fifty days: the survey is asked for its list of stations alone.
+  await surveyQuery.run({ bodies: body, jd: from, days: (SYNODIC_DAYS[body] ?? OTHER_SYNODIC_DAYS) + 2 * SURVEY_BEFORE, pd: 0.02, stations: 1 })
+  const survey = surveyQuery.data.value
+  // Nothing came, as when a page opens on nothing kept, or an older answer is still on show.
+  if (!survey || survey.bodies[0]?.key !== body || Math.abs(survey.start_date.jd - from) > 1e-5) return
+  const cycles = cyclesOf(survey, body)
+  // The retrograde whose shadow holds the moment, or the next one, or failing both the last.
+  const cycle = cycles.find((c) => at >= c.from && at <= c.to) ?? cycles.find((c) => c.from > at) ?? cycles.at(-1) ?? null
+  loopCycle.value = cycle
+  loopMissing.value = !cycle
+  if (!cycle) return
+  const margin = Math.max(4, (cycle.to - cycle.from) * 0.1)
+  const span = cycle.to - cycle.from + 2 * margin
+  loopQuery.run({ bodies: `${body},su`, jd: jd6(cycle.from - margin), days: Number(span.toFixed(2)), pd: span < 100 ? 4 : span < 200 ? 2 : 1, stations: 1, pheno: 1 })
+}
+const jd6 = (jd: number) => Number(jd.toFixed(6))
+
+/** Draws another body's retrograde, or the one before or after the one on show. */
+function chooseLoopBody(key: string) {
+  loop.body = key
+  loop.anchor = null
+  runButton.value?.send('kept')
+}
+function stepLoop(direction: 1 | -1) {
+  const cycle = loopCycle.value
+  if (!cycle) return
+  loop.anchor = direction > 0 ? cycle.to + 1 : cycle.start - (SYNODIC_DAYS[loopBody.value] ?? OTHER_SYNODIC_DAYS)
+  runButton.value?.send('kept')
+}
+// Another moment in the form looks for the retrograde round it.
+watch(
+  () => [moment.mode, moment.dt, moment.jd],
+  () => (loop.anchor = null),
+)
+const loopLoading = computed(() => surveyQuery.loading.value || loopQuery.loading.value)
+const loopError = computed(() => surveyQuery.error.value ?? loopQuery.error.value)
+/** The full answer, once it is the chosen body's. */
+const loopData = computed(() => (loopQuery.data.value?.bodies[0]?.key === loopBody.value ? loopQuery.data.value : null))
+const date = useDateFormat()
+
+/** The button that sends the query, so that choosing a pane can press it. */
+const runButton = ref<InstanceType<typeof RunButton> | null>(null)
+// Choosing a pane shows the kept answer, or asks where there is none.
+watch(activePane, () => runButton.value?.send('kept'), { flush: 'post' })
+
+/** The types of the two turning points, where a retrograde or a direct phase begins. */
+const TURNING = ['retro-start', 'retro-end']
+/**
+ * A body's stations as rows. Each has the days to the next station; a turning point also has
+ * the length of the phase it opens, retrograde or direct, which runs to the next turning
+ * point. Either is null where the listing ends first.
+ */
+function stationRows(body: StationsForBody) {
+  return body.stations.map((station, i) => {
+    const next = body.stations[i + 1]
+    const turn = TURNING.includes(station.type) ? body.stations.slice(i + 1).find((s) => TURNING.includes(s.type)) : undefined
+    return { ...station, phase_days: turn ? turn.jd - station.jd : null, next_days: next ? next.jd - station.jd : null }
+  })
+}
+
 function submit() {
+  if (pane.value === 'loop') {
+    submitLoop()
+    return
+  }
   const at = momentJd()
   listedAt.value = at
-  const jd6 = (jd: number) => Number(jd.toFixed(6))
   if (listing.mode === 'years' || listing.mode === 'days') {
     const before = daysBefore.value ?? 0
     run({ bodies: bodies.keys, jd: jd6(at - before), days: Number((daysAhead.value + before).toFixed(4)) })
@@ -144,7 +279,7 @@ const perPage = usePerPage()
   <ControlPanel>
     <BodySelect v-model="bodies.keys" />
     <MomentFields :form="moment" />
-    <b-field class="listing-fields" label="Listing" grouped group-multiline>
+    <b-field v-if="pane === 'stations'" class="listing-fields" label="Listing" grouped group-multiline>
       <b-field class="listing-mode" label="Listing mode" label-position="on-border">
         <b-select size="is-small" v-model="listing.mode">
           <option value="years" title="Years ahead of the moment">Years</option>
@@ -177,9 +312,31 @@ const perPage = usePerPage()
         <b-numberinput size="is-small" v-model="startJd" step="any" :controls="false" />
       </b-field>
     </b-field>
-    <RunButton :loading="loading" @click="submit" />
+    <RunButton ref="runButton" :loading="pane === 'loop' ? loopLoading : loading" @click="submit" />
   </ControlPanel>
 
+  <b-tabs v-model="activePane" size="is-small" :animated="false" class="rise-sets-tabs stations-panes">
+  <b-tab-item :label="TABS[0].label" :icon="TABS[0].icon">
+    <p class="view-subtitle subtitle">
+      One body's path across the sky through the retrograde at the moment, or the next one: from the day it enters the shadow to the day it leaves it.
+      Drag the line at the foot to move through the span.
+    </p>
+    <div class="retro-loop-bodies buttons has-addons">
+      <b-button v-for="key in loopBodies" :key="key" size="is-small" :type="key === loopBody ? 'is-primary' : undefined" @click="chooseLoopBody(key)">
+        <GlyphText :text="withBodySymbol(key, bodyName(key))" />
+      </b-button>
+    </div>
+    <ResultPanel :data="loopMissing ? null : loopData" :error="loopError" :loading="loopLoading" :last-url="loopQuery.lastUrl.value">
+      <template #default>
+        <p v-if="loopCycle" class="result-summary retro-loop-title">
+          <GlyphText :text="withBodySymbol(loopBody, bodyName(loopBody))" /> retrograde from {{ date.date(loopCycle.start) }} to {{ date.date(loopCycle.end) }} (UTC)
+        </p>
+        <RetrogradeLoop v-if="loopData" :body="loopBody" :name="bodyName(loopBody)" :bodies="loopData.bodies" :active="pane === 'loop'" @previous="stepLoop(-1)" @next="stepLoop(1)" />
+      </template>
+    </ResultPanel>
+    <p v-if="loopMissing && !loopLoading" class="retro-loop-none">No retrograde of {{ bodyName(loopBody) }} was found near this moment.</p>
+  </b-tab-item>
+  <b-tab-item :label="TABS[1].label" :icon="TABS[1].icon">
   <p class="view-subtitle subtitle">Each body's retrograde and direct stations around a moment, with its speed at the start of the listing.</p>
 
   <ResultPanel :data="data" :error="error" :loading="loading" :last-url="lastUrl">
@@ -193,16 +350,24 @@ const perPage = usePerPage()
           <p class="result-summary">
             At the start of the listing: {{ body.retrograde ? 'retrograde' : 'direct' }}, speed {{ round(body.speed) }}° per day
           </p>
-          <b-table :data="body.stations" :row-class="rowClass(body)" striped narrowed :paginated="body.stations.length > perPage" :per-page="perPage" class="jd-table">
+          <b-table :data="stationRows(body)" :row-class="rowClass(body)" striped narrowed :paginated="body.stations.length > perPage" :per-page="perPage" class="jd-table">
             <template #bottom-left><RowsPerPage /></template>
             <b-table-column field="utc" label="When" v-slot="props"><UtcTime :value="props.row" /></b-table-column>
             <b-table-column field="type" label="Event" v-slot="props"><span class="station-event" :class="`is-${props.row.type}`">{{ EVENT_LABELS[props.row.type] ?? props.row.type }}</span></b-table-column>
             <b-table-column field="speed" label="Speed at station" numeric v-slot="props">{{ round(props.row.speed) }}</b-table-column>
+            <b-table-column field="phase_days" label="Phase length" numeric v-slot="props">
+              <span v-if="props.row.phase_days !== null" class="station-duration" :title="props.row.type === 'retro-start' ? 'How long the retrograde lasts' : 'How long the direct phase lasts'">{{ formatDaysHoursMinutes(props.row.phase_days) }}</span>
+            </b-table-column>
+            <b-table-column field="next_days" label="To next station" numeric v-slot="props">
+              <span v-if="props.row.next_days !== null" class="station-duration">{{ formatDaysHoursMinutes(props.row.next_days) }}</span>
+            </b-table-column>
             <template #empty>No stations in this range.</template>
           </b-table>
         </b-tab-item>
       </b-tabs>
     </template>
   </ResultPanel>
+  </b-tab-item>
+  </b-tabs>
   </section>
 </template>

@@ -93,6 +93,39 @@ export interface StationEntry {
   speed: number
 }
 
+/** Where a `/timeline` sample falls among a body's stations (`stations=1`). */
+export interface StationState {
+  last?: string
+  days_ago?: number
+  next?: string
+  days_until?: number
+  shadow: 'pre' | 'post' | 'none'
+}
+
+/** A body's phenomena at a `/timeline` sample (`pheno=1`); the elongation is positive east of the Sun. */
+export interface PhenoSample {
+  illuminated: number
+  elongation: number
+  diameter: number
+  magnitude: number | null
+}
+
+/** A `/timeline` sample of an ecliptic position, with what `stations=1` and `pheno=1` add. */
+export interface MotionSample {
+  jd: number
+  lng: number
+  lat: number
+  lng_speed: number
+  retrograde?: boolean
+  station?: StationState
+  pheno?: PhenoSample
+}
+
+/** An event of a body's motion in `/timeline`: a station, or `shadow-start` or `shadow-end`. */
+export interface MotionEvent extends StationEntry {
+  lng: number
+}
+
 export interface StationsForBody {
   key: string
   speed: number
