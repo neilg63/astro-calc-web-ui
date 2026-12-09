@@ -38,12 +38,15 @@ const EVENT_LABELS: Record<string, string> = {
 }
 
 /**
- * The page's two panes: one retrograde of one body drawn as its path across the sky (the
- * first, shown by default), and the listing of each body's stations. The pane in force is in
- * the address (`?tab=stations`).
+ * The page's panes. Three draw one retrograde of one body, from the same answer and with the
+ * same controls: its path across the sky (the first, shown by default), its phases along a
+ * line of time, and the Earth and the body round the Sun. The last lists each body's
+ * stations. The pane in force is in the address (`?tab=stations`).
  */
 const TABS = [
   { key: 'loop', label: 'Retrograde Loop', icon: 'play-circle-outline' },
+  { key: 'phases', label: 'Phases', icon: 'chart-bell-curve' },
+  { key: 'orbits', label: 'Orbits', icon: 'orbit' },
   { key: 'stations', label: 'Table', icon: 'format-list-bulleted' },
 ] as const
 const route = useRoute()
@@ -55,6 +58,8 @@ const activePane = computed({
   },
 })
 const pane = computed(() => TABS[activePane.value]!.key)
+/** Whether the pane is one of the drawings of a retrograde. */
+const drawn = computed(() => pane.value !== 'stations')
 
 const reference = useReferenceStore()
 const moment = useMomentForm()
@@ -155,9 +160,15 @@ const OTHER_SYNODIC_DAYS = 520
 const SURVEY_BEFORE = 1.25
 const SURVEY_AFTER = 1.35
 
+/** A sample of a timeline seen from the Earth and from the Sun at once (`ps=hg`). */
+interface TwoViewSample {
+  jd: number
+  geo?: Omit<MotionSample, 'jd' | 'helio'>
+  helio?: MotionSample['helio']
+}
 interface LoopBody {
   key: string
-  items: MotionSample[]
+  items: TwoViewSample[]
   stations?: MotionEvent[]
 }
 interface LoopResult {
@@ -225,7 +236,8 @@ async function submitLoop() {
   loopMissing.value = !cycle
   if (!cycle) return
   const span = cycle.drawnTo - cycle.drawnFrom
-  loopQuery.run({ bodies: `${body},su`, jd: jd6(cycle.drawnFrom), days: Number(span.toFixed(2)), pd: span < 100 ? 4 : span < 200 ? 2 : 1, stations: 1, pheno: 1 })
+  // Seen from the Earth and from the Sun at once, with the Earth itself, for the orbits.
+  loopQuery.run({ bodies: `${body},ea,su`, ps: 'hg', jd: jd6(cycle.drawnFrom), days: Number(span.toFixed(2)), pd: span < 100 ? 4 : span < 200 ? 2 : 1, stations: 1, pheno: 1 })
 }
 const jd6 = (jd: number) => Number(jd.toFixed(6))
 
@@ -250,12 +262,27 @@ const loopLoading = computed(() => surveyQuery.loading.value || loopQuery.loadin
 const loopError = computed(() => surveyQuery.error.value ?? loopQuery.error.value)
 /** The full answer, once it is the chosen body's. */
 const loopData = computed(() => (loopQuery.data.value?.bodies[0]?.key === loopBody.value ? loopQuery.data.value : null))
+/** Its bodies as the drawings read them: each sample's view from the Earth, with the one from the Sun beside it. */
+const loopSeries = computed(() =>
+  (loopData.value?.bodies ?? []).map((body) => ({
+    ...body,
+    items: body.items.map((item) => ({ ...(item.geo ?? {}), jd: item.jd, helio: item.helio }) as MotionSample),
+  })),
+)
 const date = useDateFormat()
 
 /** The button that sends the query, so that choosing a pane can press it. */
 const runButton = ref<InstanceType<typeof RunButton> | null>(null)
 // Choosing a pane shows the kept answer, or asks where there is none.
-watch(activePane, () => runButton.value?.send('kept'), { flush: 'post' })
+watch(
+  activePane,
+  (now, before) => {
+    // From one drawing to another the answer on show stays, and its moment with it.
+    if (TABS[now]?.key !== 'stations' && TABS[before]?.key !== 'stations' && loopData.value) return
+    runButton.value?.send('kept')
+  },
+  { flush: 'post' },
+)
 
 /** The types of the two turning points, where a retrograde or a direct phase begins. */
 const TURNING = ['retro-start', 'retro-end']
@@ -273,7 +300,7 @@ function stationRows(body: StationsForBody) {
 }
 
 function submit() {
-  if (pane.value === 'loop') {
+  if (drawn.value) {
     submitLoop()
     return
   }
@@ -331,7 +358,7 @@ const perPage = usePerPage()
         <b-numberinput size="is-small" v-model="startJd" step="any" :controls="false" />
       </b-field>
     </b-field>
-    <RunButton ref="runButton" :loading="pane === 'loop' ? loopLoading : loading" @click="submit" />
+    <RunButton ref="runButton" :loading="drawn ? loopLoading : loading" @click="submit" />
   </ControlPanel>
 
   <b-tabs v-model="activePane" size="is-small" :animated="false" class="rise-sets-tabs stations-panes">
@@ -341,22 +368,19 @@ const perPage = usePerPage()
       At the end the next retrograde plays, unless Repeat is ticked.
       Drag the line at the foot to move through the span.
     </p>
-    <div class="retro-loop-bodies buttons has-addons">
-      <b-button v-for="key in loopBodies" :key="key" size="is-small" :type="key === loopBody ? 'is-primary' : undefined" @click="chooseLoopBody(key)">
-        <GlyphText :text="withBodySymbol(key, bodyName(key))" />
-      </b-button>
-    </div>
-    <ResultPanel :data="loopMissing ? null : loopData" :error="loopError" :loading="loopLoading" :last-url="loopQuery.lastUrl.value">
-      <template #default>
-        <p v-if="loopCycle" class="result-summary retro-loop-title">
-          <GlyphText :text="withBodySymbol(loopBody, bodyName(loopBody))" /> retrograde from {{ date.date(loopCycle.start) }} to {{ date.date(loopCycle.end) }} (UTC)
-        </p>
-        <RetrogradeLoop v-if="loopData" :body="loopBody" :name="bodyName(loopBody)" :bodies="loopData.bodies" :active="pane === 'loop'" v-model:repeat="loop.repeat" v-model:zoom="loop.zoom" @previous="stepLoop(-1)" @next="stepLoop(1)" />
-      </template>
-    </ResultPanel>
-    <p v-if="loopMissing && !loopLoading" class="retro-loop-none">No retrograde of {{ bodyName(loopBody) }} was found near this moment.</p>
   </b-tab-item>
   <b-tab-item :label="TABS[1].label" :icon="TABS[1].icon">
+    <p class="view-subtitle subtitle">
+      The same retrograde along a line of time: the shadows and the retrograde rise over it, with the dates of the stations, of the meeting with the Sun and of each change of sign.
+      The height of the hill stands for the phase alone.
+    </p>
+  </b-tab-item>
+  <b-tab-item :label="TABS[2].label" :icon="TABS[2].icon">
+    <p class="view-subtitle subtitle">
+      The same retrograde seen from above the Sun: the Earth and the body on their orbits, and the line of sight from the one through the other, which swings back as the faster overtakes the slower.
+    </p>
+  </b-tab-item>
+  <b-tab-item :label="TABS[3].label" :icon="TABS[3].icon">
   <p class="view-subtitle subtitle">Each body's retrograde and direct stations around a moment, with its speed at the start of the listing.</p>
 
   <ResultPanel :data="data" :error="error" :loading="loading" :last-url="lastUrl">
@@ -389,5 +413,21 @@ const perPage = usePerPage()
   </ResultPanel>
   </b-tab-item>
   </b-tabs>
+  <div v-if="drawn" class="stations-drawing">
+    <div class="retro-loop-bodies buttons has-addons">
+      <b-button v-for="key in loopBodies" :key="key" size="is-small" :type="key === loopBody ? 'is-primary' : undefined" @click="chooseLoopBody(key)">
+        <GlyphText :text="withBodySymbol(key, bodyName(key))" />
+      </b-button>
+    </div>
+    <ResultPanel :data="loopMissing ? null : loopData" :error="loopError" :loading="loopLoading" :last-url="loopQuery.lastUrl.value">
+      <template #default>
+        <p v-if="loopCycle" class="result-summary retro-loop-title">
+          <GlyphText :text="withBodySymbol(loopBody, bodyName(loopBody))" /> retrograde from {{ date.date(loopCycle.start) }} to {{ date.date(loopCycle.end) }} (UTC)
+        </p>
+        <RetrogradeLoop v-if="loopData" :body="loopBody" :name="bodyName(loopBody)" :bodies="loopSeries" :view="pane === 'phases' ? 'phases' : pane === 'orbits' ? 'orbits' : 'loop'" :active="drawn" v-model:repeat="loop.repeat" v-model:zoom="loop.zoom" @previous="stepLoop(-1)" @next="stepLoop(1)" />
+      </template>
+    </ResultPanel>
+    <p v-if="loopMissing && !loopLoading" class="retro-loop-none">No retrograde of {{ bodyName(loopBody) }} was found near this moment.</p>
+  </div>
   </section>
 </template>

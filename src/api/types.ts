@@ -119,6 +119,8 @@ export interface MotionSample {
   retrograde?: boolean
   station?: StationState
   pheno?: PhenoSample
+  /** The body's place round the Sun at the same moment, where the answer was asked for both (`ps=hg`). */
+  helio?: { lng: number; lat: number; dist: number }
 }
 
 /** An event of a body's motion in `/timeline`: a station, or `shadow-start` or `shadow-end`. */

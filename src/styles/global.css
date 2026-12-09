@@ -98,6 +98,11 @@
  *                   .retro-loop-title, .retro-loop-none (no retrograde to show),
  *                   .retro-loop (the Retrograde Loop animation: .retro-loop-controls with .retro-loop-speed, its value in
  *                   .retro-loop-speed-value, the .retro-loop-repeat checkbox, and .retro-loop-steps, the buttons to the retrograde before and after;
+ *                   .stations-drawing (the body buttons and the drawing shared by the first three panes); .retro-loop-view, the drawing in force;
+ *                   .retro-phases (the Phases drawing: .retro-phases-area .is-pre/.is-retro/.is-post, .retro-phases-base, .retro-phases-name,
+ *                   .retro-phases-arrow, .retro-phases-event with .retro-phases-what, .retro-phases-where and .retro-phases-date, .retro-phases-now);
+ *                   .retro-orbits (the Orbits drawing: .retro-orbits-rim, .retro-orbits-guide, .retro-orbits-earth, .retro-orbits-sight
+ *                   (.is-past, .is-beside, .is-retro), .retro-orbits-head, .retro-orbits-seen) and .retro-orbits-note beneath it;
  *                   .retro-loop-stage, which holds the path's drawing and the .retro-loop-tip tooltips laid over its labels (.is-moment ones can be clicked);
  *                   .retro-loop-readout, a grid of label and value pairs, with .retro-loop-phase (.is-direct, .is-pre,
  *                   .is-retro, .is-post) for the motion; .retro-loop-chart, the path, and .retro-loop-chart.is-line, the span below:
@@ -2825,6 +2830,127 @@ html.has-maximised-view {
 
 #app .retro-loop-stage {
   position: relative;
+}
+
+#app .retro-phases-area {
+  fill: var(--acw-retro-shadow);
+  fill-opacity: 0.28;
+}
+
+#app .retro-phases-area.is-retro {
+  fill: var(--acw-retro);
+  fill-opacity: 0.45;
+}
+
+#app .retro-phases-base {
+  fill: var(--acw-text-muted);
+  opacity: 0.6;
+}
+
+#app .retro-loop-chart .retro-phases-name {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  fill: var(--acw-retro-shadow);
+}
+
+#app .retro-loop-chart .retro-phases-name.is-retro {
+  font-size: 14px;
+  fill: currentColor;
+}
+
+#app .retro-phases-arrow {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+#app .retro-loop-chart .retro-phases-what {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+#app .retro-loop-chart .retro-phases-where {
+  font-size: 13px;
+}
+
+#app .retro-loop-chart .retro-phases-date {
+  font-size: 10.5px;
+  font-weight: 600;
+  fill: var(--acw-text-muted);
+}
+
+#app .retro-phases-now {
+  stroke: var(--acw-accent);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+
+#app .retro-orbits-rim {
+  fill: none;
+  stroke: var(--acw-border);
+  stroke-width: 0.8;
+}
+
+#app .retro-orbits-guide {
+  fill: none;
+  stroke: var(--acw-border);
+  stroke-width: 0.8;
+  stroke-dasharray: 2 4;
+}
+
+#app .retro-orbits-earth {
+  fill: none;
+  stroke: var(--acw-text-muted);
+  stroke-width: 1.2;
+  opacity: 0.7;
+}
+
+#app .retro-orbits-sight {
+  stroke: var(--acw-accent);
+  stroke-width: 1.4;
+}
+
+#app .retro-orbits-sight.is-retro {
+  stroke: var(--acw-retro);
+}
+
+#app .retro-orbits-sight.is-beside {
+  stroke-width: 0.9;
+  stroke-dasharray: 2 4;
+}
+
+#app .retro-orbits-head {
+  fill: var(--acw-accent);
+}
+
+#app .retro-orbits-head.is-retro {
+  fill: var(--acw-retro);
+}
+
+#app .retro-orbits-sight.is-past {
+  stroke: var(--acw-text-muted);
+  stroke-width: 0.7;
+  stroke-dasharray: 4 4;
+}
+
+#app .retro-orbits-seen circle {
+  fill: var(--acw-accent);
+  stroke: var(--acw-bg);
+  stroke-width: 1.5;
+}
+
+#app .retro-orbits-seen.is-retro circle {
+  fill: var(--acw-retro);
+}
+
+#app .retro-orbits-note {
+  margin: 0.4em 0 0;
+  font-size: 0.8em;
+  color: var(--acw-text-muted);
 }
 
 #app .retro-loop-tip {

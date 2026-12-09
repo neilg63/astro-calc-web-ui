@@ -10,11 +10,13 @@ import { useDateFormat } from '../lib/dateFormat'
 import { useTimeBasis } from '../lib/timeBasis'
 import { bodyGlyphClass } from '../lib/glyphs'
 import { bodySymbol } from '../lib/bodies'
-import { julToDateParts } from '../lib/julian-date'
+import { around, between, mod360, monthStarts, shortDate, turn, type RetrogradeMarker } from '../lib/retrogradeSamples'
 import { round } from '../lib/format'
 import GlyphText from './GlyphText.vue'
 import UtcTime from './UtcTime.vue'
 import DegreeValue from './DegreeValue.vue'
+import RetrogradePhases from './RetrogradePhases.vue'
+import RetrogradeOrbits from './RetrogradeOrbits.vue'
 import type { MotionEvent, MotionSample } from '../api/types'
 
 /**
@@ -40,6 +42,12 @@ const props = defineProps<{
   bodies: Series[]
   /** Whether the pane is on show: the animation rests while it is not. */
   active: boolean
+  /**
+   * The drawing: the path across the sky (`loop`, the default), the retrograde along a line
+   * of time (`phases`), or the Earth and the body round the Sun (`orbits`), which needs the
+   * samples to carry `helio` positions and the Earth (`ea`) to be among the bodies.
+   */
+  view?: 'loop' | 'phases' | 'orbits'
 }>()
 const emit = defineEmits<{ previous: []; next: [] }>()
 /** Whether the span plays again at its end, rather than going on to the next retrograde. */
@@ -49,7 +57,7 @@ const zoom = defineModel<boolean>('zoom', { default: false })
 
 /** The drawing is as wide as the room it is given, a unit to a pixel, and as tall as the window leaves. */
 const root = ref<HTMLElement | null>(null)
-const chart = ref<SVGSVGElement | null>(null)
+const chart = ref<HTMLElement | null>(null)
 const SPAN_LINE_HEIGHT = 64
 const size = reactive({ width: 760, height: 404 })
 function measure() {
@@ -60,7 +68,8 @@ function measure() {
   // span beneath it, so that both are in sight at once; within reason for the width.
   const top = (chart.value?.getBoundingClientRect().top ?? 300) + window.scrollY
   const room = window.innerHeight - top - SPAN_LINE_HEIGHT - 16
-  size.height = Math.round(Math.max(280, Math.min(room, size.width * 0.9)))
+  // The orbits are round, and want more height than the other drawings can do with.
+  size.height = Math.round(Math.max(props.view === 'orbits' ? 420 : 280, Math.min(room, size.width * 0.9)))
 }
 let observer: ResizeObserver | null = null
 watch(root, (element) => {
@@ -71,6 +80,7 @@ watch(root, (element) => {
   observer.observe(element)
 })
 onMounted(() => window.addEventListener('resize', measure))
+watch(() => props.view, measure, { flush: 'post' })
 onBeforeUnmount(() => {
   observer?.disconnect()
   window.removeEventListener('resize', measure)
@@ -82,12 +92,8 @@ const CHART_BOX = computed(() => `0 0 ${W.value} ${size.height}`)
 /** The line of the span. */
 const LINE = computed(() => ({ left: 40, right: W.value - 40, y: 30 }))
 const LINE_BOX = computed(() => `0 0 ${W.value} ${SPAN_LINE_HEIGHT}`)
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 /** The planets inside the Earth's orbit, which pass between it and the Sun as they turn back. */
 const INNER = ['me', 've']
-
-const turn = (a: number) => ((((a + 180) % 360) + 360) % 360) - 180
-const mod360 = (a: number) => ((a % 360) + 360) % 360
 
 /** A sample with its longitude unwrapped, so that a loop over 0° Aries stays in one piece. */
 type Point = MotionSample & { u: number }
@@ -117,16 +123,6 @@ const track = computed<Point[]>(() => {
 const start = computed(() => track.value[0]?.jd ?? 0)
 const end = computed(() => track.value.at(-1)?.jd ?? 0)
 const days = computed(() => Math.max(end.value - start.value, 0))
-
-/** The two samples either side of a moment, and how far it is from the first to the second. */
-function around<T extends { jd: number }>(list: T[], jd: number): { a: T; b: T; f: number } | null {
-  if (list.length < 2) return null
-  const step = list[1]!.jd - list[0]!.jd
-  const place = Math.min(Math.max((jd - list[0]!.jd) / step, 0), list.length - 1)
-  const i = Math.min(Math.floor(place), list.length - 2)
-  return { a: list[i]!, b: list[i + 1]!, f: place - i }
-}
-const between = (a: number, b: number, f: number) => a + (b - a) * f
 
 /** The body at a moment, read between its samples. */
 function at(jd: number) {
@@ -174,12 +170,7 @@ const alignment = computed(() => {
   return null
 })
 
-interface Marker {
-  key: string
-  label: string
-  jd: number
-  lng: number
-}
+type Marker = RetrogradeMarker
 /** The events of the retrograde, in order. */
 const markers = computed<Marker[]>(() => {
   const c = cycle.value
@@ -205,9 +196,16 @@ const frame = computed(() => {
   const lats = track.value.map((p) => p.lat)
   const [uLow, uHigh] = [Math.min(...us), Math.max(...us)]
   const [latLow, latHigh] = [Math.min(...lats), Math.max(...lats)]
-  const padU = Math.max((uHigh - uLow) * 0.06, 0.4)
+  // The path runs from edge to edge, as the line of the span below does; only a path that
+  // covers no longitude to speak of is given room either side.
+  const padU = uHigh - uLow < 0.8 ? 0.4 : 0
   const padLat = Math.max((latHigh - latLow) * 0.22, 0.4)
-  return { uMin: uLow - padU, uMax: uHigh + padU, latMin: latLow - padLat, latMax: latHigh + padLat }
+  const latMax = latHigh + padLat
+  // Room under each end of the path for its date, which sits below it.
+  const share = Math.min(42 / Math.max(PLOT.value.bottom - PLOT.value.top, 1), 0.4)
+  const lowerEnd = Math.min(track.value[0]?.lat ?? latLow, track.value.at(-1)?.lat ?? latLow)
+  const latMin = Math.min(latLow - padLat, (lowerEnd - share * latMax) / (1 - share))
+  return { uMin: uLow - padU, uMax: uHigh + padU, latMin, latMax }
 })
 /** East is on the left, as in the sky seen from the northern hemisphere. */
 const x = (u: number) => PLOT.value.left + ((frame.value.uMax - u) / (frame.value.uMax - frame.value.uMin)) * (PLOT.value.right - PLOT.value.left)
@@ -302,11 +300,6 @@ function whenTip(jd: number): string {
   return `${local}${offset === null ? '' : ` ${basis.offsetLabel.value}`} (${dates.iso(jd)} UTC)`
 }
 
-function shortDate(jd: number, year = false): string {
-  const parts = julToDateParts(jd)
-  return parts ? `${parts.day} ${MONTHS[parts.month - 1]}${year ? ` ${parts.year}` : ''}` : ''
-}
-
 interface Box {
   left: number
   top: number
@@ -334,9 +327,11 @@ const callouts = computed(() => {
     let best: { box: Box; cost: number } | null = null
     for (const reach of [16, 30, 46, 64]) {
       for (let k = 0; k < 8; k++) {
+        // The date at an end of the path sits straight below it, kept within the frame.
+        if (!m.label && k > 0) break
         const angle = (k * Math.PI) / 4
-        const cx = m.px + Math.cos(angle) * (reach + width / 2) * (k % 2 ? 0.75 : 1)
-        const cy = m.py - Math.sin(angle) * (reach + height / 2)
+        const cx = m.label ? m.px + Math.cos(angle) * (reach + width / 2) * (k % 2 ? 0.75 : 1) : Math.min(Math.max(m.px, PLOT.value.left + width / 2 + 2), PLOT.value.right - width / 2 - 2)
+        const cy = m.label ? m.py - Math.sin(angle) * (reach + height / 2) : m.py + reach + height / 2
         const box = { left: cx - width / 2, top: cy - height / 2, right: cx + width / 2, bottom: cy + height / 2 }
         const outside = Math.max(0, PLOT.value.left - box.left) + Math.max(0, box.right - PLOT.value.right) + Math.max(0, PLOT.value.top - box.top) + Math.max(0, box.bottom - PLOT.value.bottom)
         const onPath = path.filter((p) => p.x > box.left - 4 && p.x < box.right + 4 && p.y > box.top - 4 && p.y < box.bottom + 4).length
@@ -383,7 +378,15 @@ const elongation = computed(() => {
 
 // ---- The line of the span ----
 
-const lineX = (d: number) => LINE.value.left + (days.value ? d / days.value : 0) * (LINE.value.right - LINE.value.left)
+/**
+ * Under the path across the sky the line runs from right to left, as the body does there
+ * while it is direct; under the other drawings time runs from left to right.
+ */
+const backward = computed(() => !props.view || props.view === 'loop')
+function lineX(d: number) {
+  const along = (days.value ? d / days.value : 0) * (LINE.value.right - LINE.value.left)
+  return backward.value ? LINE.value.right - along : LINE.value.left + along
+}
 const bands = computed(() => {
   const c = cycle.value
   if (!c) return []
@@ -392,24 +395,18 @@ const bands = computed(() => {
     { phase: 'pre', from: clip(c.shadowStart?.jd, c.retroStart.jd), to: clip(c.retroStart.jd, 0) },
     { phase: 'retro', from: clip(c.retroStart.jd, 0), to: clip(c.retroEnd.jd, 0) },
     { phase: 'post', from: clip(c.retroEnd.jd, 0), to: clip(c.shadowEnd?.jd, c.retroEnd.jd) },
-  ].filter((b) => b.to > b.from)
+  ]
+    .filter((b) => b.to !== b.from)
+    .map((b) => ({ ...b, from: Math.min(b.from, b.to), to: Math.max(b.from, b.to) }))
 })
 /** The first day of each month in the span. */
-const monthTicks = computed(() => {
-  const ticks: { x: number; label: string }[] = []
-  const first = julToDateParts(start.value)
-  if (!first) return ticks
-  for (let n = 1; n < 60; n++) {
-    const month = first.month - 1 + n
-    const at = Date.UTC(first.year, month, 1) / 86_400_000 + 2_440_587.5
-    if (at > end.value) break
-    const year = first.year + Math.floor(month / 12)
-    ticks.push({ x: lineX(at - start.value), label: `${MONTHS[((month % 12) + 12) % 12]}${month % 12 === 0 ? ` ${year}` : ''}` })
-  }
-  // A long span names every other month, or fewer.
-  const every = Math.ceil(ticks.length / 12)
-  return ticks.map((t, i) => ({ ...t, label: i % every === 0 ? t.label : '' }))
-})
+const monthTicks = computed(() => monthStarts(start.value, end.value, Math.floor((LINE.value.right - LINE.value.left) / 76)).map((m) => ({ x: lineX(m.jd - start.value), label: m.label })))
+
+/** The heliocentric samples of the body and the Earth over the span drawn, for the orbits. */
+const helioPath = computed(() => track.value.flatMap((p) => (p.helio ? [{ jd: p.jd, ...p.helio }] : [])))
+const helioEarth = computed(() =>
+  (props.bodies.find((b) => b.key === 'ea')?.items ?? []).flatMap((p) => (p.helio && p.jd >= start.value - 1e-6 && p.jd <= end.value + 1e-6 ? [{ jd: p.jd, ...p.helio }] : [])),
+)
 
 // Playing: days of the span per second of the clock.
 const speed = ref(4)
@@ -468,7 +465,8 @@ function seek(event: PointerEvent) {
   const box = line.value?.getBoundingClientRect()
   if (!box) return
   const at = ((event.clientX - box.left) / box.width) * W.value
-  day.value = Math.max(0, Math.min(days.value, ((at - LINE.value.left) / (LINE.value.right - LINE.value.left)) * days.value))
+  const along = (backward.value ? LINE.value.right - at : at - LINE.value.left) / (LINE.value.right - LINE.value.left)
+  day.value = Math.max(0, Math.min(days.value, along * days.value))
 }
 function onDown(event: PointerEvent) {
   dragging = true
@@ -480,8 +478,10 @@ function onMove(event: PointerEvent) {
   if (dragging) seek(event)
 }
 function onKey(event: KeyboardEvent) {
-  const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0
-  if (!step) return
+  // The arrow moves the handle the way it points, whichever way time runs along the line.
+  const way = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0
+  if (!way) return
+  const step = backward.value ? -way : way
   event.preventDefault()
   playing.value = false
   day.value = Math.max(0, Math.min(days.value, day.value + step * (event.shiftKey ? 5 : 0.25)))
@@ -521,8 +521,11 @@ function show(marker: Marker) {
       <div v-if="now.pheno && now.pheno.magnitude !== null"><dt>Magnitude</dt><dd>{{ now.pheno.magnitude > 0 ? '+' : '' }}{{ round(now.pheno.magnitude, 1) }}</dd></div>
     </dl>
 
-    <div class="retro-loop-stage">
-    <svg ref="chart" class="retro-loop-chart" :viewBox="CHART_BOX" :height="size.height" role="img" :aria-label="`The path of ${name} through its retrograde: ecliptic longitude against latitude`">
+    <div ref="chart" class="retro-loop-view">
+    <RetrogradePhases v-if="view === 'phases'" :width="W" :height="size.height" :body="body" :name="name" :start="start" :end="end" :jd="jd" :phase="now.phase" :cycle="cycle" :markers="markers" :track="track" :when-tip="whenTip" @show="show" />
+    <RetrogradeOrbits v-else-if="view === 'orbits' && helioPath.length > 1 && helioEarth.length > 1" :width="W" :height="size.height" :body="body" :name="name" :jd="jd" :phase="now.phase" :lng="now.lng" :cycle="cycle" :markers="markers" :path="helioPath" :earth="helioEarth" :phase-at="phaseAt" />
+    <div v-else class="retro-loop-stage">
+    <svg class="retro-loop-chart" :viewBox="CHART_BOX" :height="size.height" role="img" :aria-label="`The path of ${name} through its retrograde: ecliptic longitude against latitude`">
       <rect v-if="zone" class="retro-loop-zone" :x="zone.x" :y="PLOT.top" :width="zone.width" :height="PLOT.bottom - PLOT.top" />
       <g v-for="tick in lngTicks" :key="`x${tick.x}`">
         <line class="retro-loop-grid" :class="{ 'is-sign-edge': tick.edge }" :x1="tick.x" :x2="tick.x" :y1="PLOT.top" :y2="PLOT.bottom" />
@@ -576,6 +579,7 @@ function show(marker: Marker) {
       :style="{ left: `${tick.x - 26}px`, top: `${PLOT.bottom + 4}px`, width: '52px', height: '20px' }"
     ><span></span></b-tooltip>
     </div>
+    </div>
 
     <svg
       ref="line"
@@ -615,8 +619,8 @@ function show(marker: Marker) {
       <li class="is-pre">Direct, in the pre-shadow</li>
       <li class="is-retro">Retrograde</li>
       <li class="is-post">Direct, in the post-shadow</li>
-      <li class="is-zone">The degrees passed three times</li>
-      <li class="is-day">{{ dayDots.step === 1 ? 'Each day' : `Every ${dayDots.step} days` }}, at 00:00 UTC</li>
+      <li v-if="view !== 'phases'" class="is-zone">The degrees passed three times</li>
+      <li v-if="!view || view === 'loop'" class="is-day">{{ dayDots.step === 1 ? 'Each day' : `Every ${dayDots.step} days` }}, at 00:00 UTC</li>
     </ul>
 
     <b-table class="retro-loop-events jd-table" :data="markers" narrowed striped @click="show">
