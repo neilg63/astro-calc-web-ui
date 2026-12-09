@@ -102,9 +102,10 @@
  *                   .retro-phases (the Phases drawing: .retro-phases-area .is-pre/.is-retro/.is-post, .retro-phases-base, .retro-phases-name,
  *                   .retro-phases-arrow, .retro-phases-event with .retro-phases-what, .retro-phases-where and .retro-phases-date, .retro-phases-now);
  *                   .retro-orbits (the Orbits drawing: .retro-orbits-rim, .retro-orbits-guide, .retro-orbits-earth, .retro-orbits-sight
- *                   (.is-past, .is-beside, .is-retro), .retro-orbits-head, .retro-orbits-seen) and .retro-orbits-note beneath it;
+ *                   (.is-past, .is-beside, .is-retro), .retro-orbits-head, .retro-orbits-seen);
  *                   .retro-loop-stage, which holds the path's drawing and the .retro-loop-tip tooltips laid over its labels (.is-moment ones can be clicked);
- *                   .retro-loop-readout, a grid of label and value pairs, with .retro-loop-phase (.is-direct, .is-pre,
+ *                   .retro-loop-readout, the figures of the moment as label and value pairs (.is-over: a small table laid over the
+ *                   drawing's top left corner), with .retro-loop-phase (.is-direct, .is-pre,
  *                   .is-retro, .is-post) for the motion; .retro-loop-chart, the path, and .retro-loop-chart.is-line, the span below:
  *                   .retro-loop-zone (the band of degrees passed three times), .retro-loop-grid (.is-sign-edge, .is-ecliptic),
  *                   .retro-loop-frame, .retro-loop-label (.is-end), .retro-loop-stretch (.is-direct, .is-pre, .is-retro, .is-post)
@@ -112,7 +113,8 @@
  *                   .retro-loop-callout (.is-<event>) with .retro-loop-leader, .retro-loop-callout-box, .retro-loop-callout-name,
  *                   .retro-loop-callout-date and .retro-loop-event (the event's dot), .retro-loop-sun, .retro-loop-body (the moving
  *                   body: a disc and its glyph), .retro-loop-line (.is-pre, .is-retro, .is-post), .retro-loop-handle;
- *                   .retro-loop-legend (li.is-pre, .is-retro, .is-post, .is-zone, .is-day), .retro-loop-events (the table of
+ *                   .retro-loop-legend (li.is-pre, .is-retro, .is-post, .is-zone, .is-day; .is-listed: one to a line) and .retro-loop-explanation,
+ *                   together in .retro-loop-notes (laid over the drawing's top right corner) or in the tooltip of .retro-loop-info, .retro-loop-events (the table of
  *                   events) and .retro-loop-event-name);
  *                   .rise-set-tabs (Rise and Set: the Sun and Moon Paths, Rise / Set, By Day and Indian Day panes);
  *                   .transposed-tabs (Transpositions: the Positions and Transits panes);
@@ -2796,9 +2798,9 @@ html.has-maximised-view {
 }
 
 #app .retro-loop-readout {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(13.5em, 1fr));
-  gap: 0.15em 1em;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.15em 1.5em;
   margin: 0.5em 0;
   font-size: 0.85em;
   font-variant-numeric: tabular-nums;
@@ -2814,8 +2816,74 @@ html.has-maximised-view {
   color: var(--acw-text-muted);
 }
 
+#app .retro-loop-readout dt::after {
+  content: ':';
+}
+
 #app .retro-loop-readout dd {
   margin: 0;
+}
+
+#app .retro-loop-view {
+  position: relative;
+}
+
+/* In a row, the motion after the speed keeps the width of its longest wording, so that what follows it stays put. */
+#app .retro-loop-readout:not(.is-over) .retro-loop-phase {
+  display: inline-block;
+  min-width: 12.5em;
+}
+
+#app .retro-loop-readout.is-over {
+  display: grid;
+  position: absolute;
+  z-index: 2;
+  box-sizing: border-box;
+  grid-template-columns: max-content 1fr;
+  gap: 0 0.8em;
+  margin: 0;
+  padding: 5px 8px;
+  border: 1px solid var(--acw-border);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--acw-bg) 86%, transparent);
+  font-size: 12px;
+  line-height: 19px;
+}
+
+#app .retro-loop-readout.is-over div {
+  display: contents;
+}
+
+#app .retro-loop-notes {
+  position: absolute;
+  z-index: 2;
+  box-sizing: border-box;
+  padding: 6px 9px;
+  border: 1px solid var(--acw-border);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--acw-bg) 86%, transparent);
+  font-size: 12px;
+  line-height: 17px;
+  color: var(--acw-text-muted);
+}
+
+#app .retro-loop-legend.is-listed {
+  display: block;
+  margin: 0 0 0.4em;
+  font-size: inherit;
+  line-height: 18px;
+  text-align: left;
+}
+
+#app .retro-loop-explanation {
+  margin: 0;
+  text-align: left;
+  white-space: normal;
+}
+
+#app .retro-loop-info .tooltip-content {
+  width: 290px;
+  white-space: normal;
 }
 
 #app .retro-loop-phase.is-pre,
@@ -2945,12 +3013,6 @@ html.has-maximised-view {
 
 #app .retro-orbits-seen.is-retro circle {
   fill: var(--acw-retro);
-}
-
-#app .retro-orbits-note {
-  margin: 0.4em 0 0;
-  font-size: 0.8em;
-  color: var(--acw-text-muted);
 }
 
 #app .retro-loop-tip {

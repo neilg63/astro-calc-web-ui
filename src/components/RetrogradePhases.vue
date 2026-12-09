@@ -27,6 +27,8 @@ const props = defineProps<{
   markers: RetrogradeMarker[]
   /** The body's samples, with its longitude unwrapped as `u`. */
   track: { jd: number; u: number }[]
+  /** Corners of the drawing that the labels keep clear of, where something lies over them. */
+  reserved?: { left: number; top: number; right: number; bottom: number }[]
   /** A moment for a tooltip. */
   whenTip: (jd: number) => string
 }>()
@@ -116,7 +118,7 @@ const labels = computed(() => {
     ...props.markers.map((m) => ({ ...m, ingress: false, lines: [m.label.toUpperCase(), `${signDmsParts(m.lng).deg}° ${signSymbol(m.lng)}`, shortDate(m.jd).toUpperCase()] })),
     ...ingresses.value.map((m) => ({ ...m, ingress: true, lines: [`${symbol.value} ${signSymbol(m.lng)}`, shortDate(m.jd).toUpperCase()] })),
   ]
-  const placed: Box[] = []
+  const placed: Box[] = [...(props.reserved ?? [])]
   const clear = (box: Box) => {
     if (placed.some((p) => box.left < p.right + 4 && box.right > p.left - 4 && box.top < p.bottom + 2 && box.bottom > p.top - 2)) return false
     // The hill under the label, from one side of it to the other.

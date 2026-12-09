@@ -16,7 +16,7 @@ import GlyphText from './GlyphText.vue'
 import UtcTime from './UtcTime.vue'
 import DegreeValue from './DegreeValue.vue'
 import RetrogradePhases from './RetrogradePhases.vue'
-import RetrogradeOrbits from './RetrogradeOrbits.vue'
+import RetrogradeOrbits, { SQUEEZED_BEYOND } from './RetrogradeOrbits.vue'
 import type { MotionEvent, MotionSample } from '../api/types'
 
 /**
@@ -58,7 +58,10 @@ const zoom = defineModel<boolean>('zoom', { default: false })
 /** The drawing is as wide as the room it is given, a unit to a pixel, and as tall as the window leaves. */
 const root = ref<HTMLElement | null>(null)
 const chart = ref<HTMLElement | null>(null)
+const readout = ref<HTMLElement | null>(null)
 const SPAN_LINE_HEIGHT = 64
+/** The phases are no taller than this: their boxes in the top corners, and the labels of the line just under them. */
+const PHASES_TALLEST = 340
 const size = reactive({ width: 760, height: 404 })
 function measure() {
   const width = root.value?.clientWidth
@@ -66,10 +69,14 @@ function measure() {
   size.width = Math.max(300, Math.round(width))
   // What the window leaves below the chart's top with the page unscrolled, less the line of the
   // span beneath it, so that both are in sight at once; within reason for the width.
-  const top = (chart.value?.getBoundingClientRect().top ?? 300) + window.scrollY
+  // Figures standing above the drawing, not over it, come off the room as well.
+  const figures = readout.value && !readout.value.classList.contains('is-over') ? readout.value.getBoundingClientRect().height + 8 : 0
+  const top = (chart.value?.getBoundingClientRect().top ?? 300) + window.scrollY + figures
   const room = window.innerHeight - top - SPAN_LINE_HEIGHT - 16
   // The orbits are round, and want more height than the other drawings can do with.
-  size.height = Math.round(Math.max(props.view === 'orbits' ? 420 : 280, Math.min(room, size.width * 0.9)))
+  // The phases need no more than their hill and the labels over it.
+  const most = props.view === 'phases' ? Math.min(room, PHASES_TALLEST) : room
+  size.height = Math.round(Math.max(props.view === 'orbits' ? 420 : 280, Math.min(most, size.width * 0.9)))
 }
 let observer: ResizeObserver | null = null
 watch(root, (element) => {
@@ -320,7 +327,7 @@ const callouts = computed(() => {
     { key: 'span-end', label: '', jd: end.value, lng: at(end.value).lng },
   ]
   const points = [...markers.value, ...ends].map((m) => ({ ...m, px: x(at(m.jd).u), py: y(at(m.jd).lat), date: shortDate(m.jd, !m.label), tip: whenTip(m.jd) }))
-  const placed: Box[] = []
+  const placed: Box[] = [...reserved.value]
   return points.map((m) => {
     const width = Math.max(m.label.length, m.date.length) * 6.4 + 10
     const height = m.label ? 30 : 18
@@ -370,10 +377,95 @@ const now = computed(() => {
     sun: sunU !== null && sunU > f.uMin && sunU < f.uMax && f.latMin < 0 && f.latMax > 0 ? { x: x(sunU), y: y(0) } : null,
   }
 })
+/** The speed to a thousandth of a degree, signed; at a station it is `0.000`, never `-0.000`. */
+const speedText = computed(() => {
+  const value = Math.round(now.value.speed * 1000) / 1000 || 0
+  return `${value > 0 ? '+' : ''}${value.toFixed(3)}`
+})
 const elongation = computed(() => {
   const value = now.value.pheno?.elongation
   if (typeof value !== 'number') return ''
   return `${Math.abs(value).toFixed(1)}° ${value >= 0 ? 'east (evening)' : 'west (morning)'}`
+})
+
+/**
+ * Where the figures of the moment lie over the drawing, in its own units: the top left
+ * corner of the phases and of the orbits, which their labels then keep clear of. Null for
+ * the path across the sky and on a narrow drawing, where the figures stand above instead.
+ */
+const READOUT_WIDTH = 316
+const NOTES_WIDTH = 272
+/**
+ * Which top corners the two boxes take over the phases: one each, unless the hill lies so far
+ * to one side that the box there would stand over it and its labels. Both then go to the
+ * other side, where there is room for them next to each other.
+ */
+const boxesSide = computed<'split' | 'left' | 'right'>(() => {
+  const c = cycle.value
+  if (props.view !== 'phases' || !c || !days.value) return 'split'
+  // The hill's two ends in the drawing, as `RetrogradePhases` lays the line of time out.
+  const along = (jd: number) => 26 + ((jd - start.value) / days.value) * (W.value - 52)
+  const [from, to] = [along((c.shadowStart ?? c.retroStart).jd) - 40, along((c.shadowEnd ?? c.retroEnd).jd) + 40]
+  const both = READOUT_WIDTH + NOTES_WIDTH + 24
+  const [overLeft, overRight] = [from < 8 + READOUT_WIDTH, to > W.value - 8 - NOTES_WIDTH]
+  if (overRight && !overLeft && from >= both) return 'left'
+  if (overLeft && !overRight && to <= W.value - both) return 'right'
+  return 'split'
+})
+const readoutBox = computed<Box | null>(() => {
+  // The path across the sky keeps its figures above it: every part of that drawing is in use.
+  if (W.value < 720 || !props.view || props.view === 'loop') return null
+  const rows = 4 + (elongation.value ? 1 : 0) + (now.value.pheno ? 1 : 0) + (now.value.pheno && now.value.pheno.magnitude !== null ? 1 : 0)
+  const height = rows * 19 + 12
+  // On the right it stands inside the key, which keeps the corner.
+  const left = boxesSide.value === 'right' && notesBox.value ? notesBox.value.left - 8 - READOUT_WIDTH : 8
+  const top = 6
+  return { left, top, right: left + READOUT_WIDTH, bottom: top + height }
+})
+/** The same corner whatever the moment, so that labels do not shift as it plays. */
+const reserved = computed<Box[]>(() => [
+  ...(readoutBox.value ? [{ ...readoutBox.value, bottom: Math.max(readoutBox.value.bottom, readoutBox.value.top + 7 * 19 + 12) }] : []),
+  ...(notesBox.value ? [notesBox.value] : []),
+])
+
+// ---- What the drawing's colours and marks mean ----
+
+const key = computed(() => {
+  const loop = !props.view || props.view === 'loop'
+  return [
+    { phase: 'pre', text: 'Direct, in the pre-shadow' },
+    { phase: 'retro', text: 'Retrograde' },
+    { phase: 'post', text: 'Direct, in the post-shadow' },
+    ...(props.view !== 'phases' ? [{ phase: 'zone', text: 'The degrees passed three times' }] : []),
+    ...(loop ? [{ phase: 'day', text: `${dayDots.value.step === 1 ? 'Each day' : `Every ${dayDots.value.step} days`}, at 00:00 UTC` }] : []),
+  ]
+})
+/** Whether the orbits are drawn out of scale, as the drawing itself decides. */
+const squeezed = computed(() => Math.max(...helioPath.value.map((p) => p.dist * Math.cos((p.lat * Math.PI) / 180)), 0) > SQUEEZED_BEYOND)
+const explanation = computed(() => {
+  if (props.view === 'phases') return 'The height of the hill stands for the phase alone. Dates are UTC; a small dot is a change of sign.'
+  if (props.view === 'orbits')
+    return (
+      `Seen from north of the ecliptic, the signs running anticlockwise from 0° Aries on the right. Distances from the Sun are ${squeezed.value ? "drawn by their square roots, so that the Earth's orbit can be seen" : 'to scale'}. ` +
+      `The mark on the ring is where ${props.name} is seen from the Earth${squeezed.value ? '' : ': the dashed line to it from the Sun runs beside the line of sight'}. The zodiac itself lies far beyond the drawing.`
+    )
+  return 'East is on the left, as in the sky seen from the northern hemisphere. Click a label to show its moment.'
+})
+/**
+ * Where the key and the explanation lie over the drawing: the top right corner of the phases
+ * and of the orbits, where there is room beside what is drawn. Null elsewhere: they are then
+ * in the tooltip of a button among the controls.
+ */
+const notesBox = computed<Box | null>(() => {
+  const width = NOTES_WIDTH
+  const room = props.view === 'orbits' ? (W.value - size.height) / 2 >= width + 16 : props.view === 'phases' && W.value >= 980
+  if (!room) return null
+  const lines = Math.ceil(explanation.value.length / 44)
+  const height = key.value.length * 18 + lines * 17 + 22
+  const top = 6
+  // On the left it stands inside the figures, which keep the corner.
+  const left = boxesSide.value === 'left' ? 8 + READOUT_WIDTH + 8 : W.value - width - 8
+  return { left, top, right: left + width, bottom: top + height }
 })
 
 // ---- The line of the span ----
@@ -504,25 +596,35 @@ function show(marker: Marker) {
       </label>
       <b-checkbox v-model="repeat" size="is-small" class="retro-loop-repeat" title="Play this retrograde again at its end, rather than going on to the next one">Repeat</b-checkbox>
       <b-button size="is-small" :icon-left="zoom ? 'magnify-minus-outline' : 'magnify-plus-outline'" :title="zoom ? 'Show the whole span, from one fastest direct motion to the next' : 'Show only the retrograde and its shadows'" @click="zoom = !zoom">{{ zoom ? 'Zoom out' : 'Zoom in' }}</b-button>
+      <b-tooltip v-if="!notesBox" class="retro-loop-info" position="is-bottom" multilined>
+        <b-button size="is-small" icon-left="information-outline" aria-label="What the drawing shows" />
+        <template #content>
+          <ul class="retro-loop-legend is-listed"><li v-for="item in key" :key="item.phase" :class="`is-${item.phase}`">{{ item.text }}</li></ul>
+          <p class="retro-loop-explanation">{{ explanation }}</p>
+        </template>
+      </b-tooltip>
       <span class="retro-loop-steps">
         <b-button size="is-small" icon-left="chevron-left" @click="$emit('previous')">Previous</b-button>
         <b-button size="is-small" icon-right="chevron-right" @click="$emit('next')">Next</b-button>
       </span>
     </div>
 
-    <dl class="retro-loop-readout">
+    <div ref="chart" class="retro-loop-view">
+    <!-- The moment in figures: a small table in the drawing's top left corner, or above it where there is no room. -->
+    <dl ref="readout" class="retro-loop-readout" :class="{ 'is-over': readoutBox }" :style="readoutBox ? { left: `${readoutBox.left}px`, top: `${readoutBox.top}px`, width: `${readoutBox.right - readoutBox.left}px` } : undefined">
       <div><dt>Time</dt><dd><UtcTime :value="jd" /></dd></div>
       <div><dt>Longitude</dt><dd><DegreeValue :value="now.lng" /></dd></div>
       <div><dt>Latitude</dt><dd>{{ now.lat > 0 ? '+' : '' }}{{ round(now.lat, 2) }}°</dd></div>
-      <div><dt>Speed</dt><dd>{{ now.speed > 0 ? '+' : '' }}{{ round(now.speed, 3) }}° / day</dd></div>
-      <div><dt>Motion</dt><dd :class="`retro-loop-phase is-${now.phase}`">{{ PHASE_LABELS[now.phase] }}</dd></div>
+      <div><dt>Speed</dt><dd>{{ speedText }}° / day <span :class="`retro-loop-phase is-${now.phase}`">{{ PHASE_LABELS[now.phase].toLowerCase() }}</span></dd></div>
       <div v-if="elongation"><dt>Elongation</dt><dd>{{ elongation }}</dd></div>
       <div v-if="now.pheno"><dt>Illuminated</dt><dd>{{ (now.pheno.illuminated * 100).toFixed(1) }}%</dd></div>
       <div v-if="now.pheno && now.pheno.magnitude !== null"><dt>Magnitude</dt><dd>{{ now.pheno.magnitude > 0 ? '+' : '' }}{{ round(now.pheno.magnitude, 1) }}</dd></div>
     </dl>
-
-    <div ref="chart" class="retro-loop-view">
-    <RetrogradePhases v-if="view === 'phases'" :width="W" :height="size.height" :body="body" :name="name" :start="start" :end="end" :jd="jd" :phase="now.phase" :cycle="cycle" :markers="markers" :track="track" :when-tip="whenTip" @show="show" />
+    <div v-if="notesBox" class="retro-loop-notes" :style="{ left: `${notesBox.left}px`, top: `${notesBox.top}px`, width: `${notesBox.right - notesBox.left}px` }">
+      <ul class="retro-loop-legend is-listed"><li v-for="item in key" :key="item.phase" :class="`is-${item.phase}`">{{ item.text }}</li></ul>
+      <p class="retro-loop-explanation">{{ explanation }}</p>
+    </div>
+    <RetrogradePhases v-if="view === 'phases'" :width="W" :height="size.height" :body="body" :name="name" :start="start" :end="end" :jd="jd" :phase="now.phase" :cycle="cycle" :markers="markers" :track="track" :when-tip="whenTip" :reserved="reserved" @show="show" />
     <RetrogradeOrbits v-else-if="view === 'orbits' && helioPath.length > 1 && helioEarth.length > 1" :width="W" :height="size.height" :body="body" :name="name" :jd="jd" :phase="now.phase" :lng="now.lng" :cycle="cycle" :markers="markers" :path="helioPath" :earth="helioEarth" :phase-at="phaseAt" />
     <div v-else class="retro-loop-stage">
     <svg class="retro-loop-chart" :viewBox="CHART_BOX" :height="size.height" role="img" :aria-label="`The path of ${name} through its retrograde: ecliptic longitude against latitude`">
@@ -614,14 +716,6 @@ function show(marker: Marker) {
         @keydown="onKey"
       />
     </svg>
-
-    <ul class="retro-loop-legend">
-      <li class="is-pre">Direct, in the pre-shadow</li>
-      <li class="is-retro">Retrograde</li>
-      <li class="is-post">Direct, in the post-shadow</li>
-      <li v-if="view !== 'phases'" class="is-zone">The degrees passed three times</li>
-      <li v-if="!view || view === 'loop'" class="is-day">{{ dayDots.step === 1 ? 'Each day' : `Every ${dayDots.step} days` }}, at 00:00 UTC</li>
-    </ul>
 
     <b-table class="retro-loop-events jd-table" :data="markers" narrowed striped @click="show">
       <b-table-column field="label" label="Event" v-slot="row"><span class="retro-loop-event-name" :class="`is-${row.row.key}`">{{ row.row.label }}</span></b-table-column>

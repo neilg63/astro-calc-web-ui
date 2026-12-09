@@ -1,3 +1,8 @@
+<script lang="ts">
+/** The distance from the Sun, in AU, beyond which the drawing is no longer to scale: past Jupiter. */
+export const SQUEEZED_BEYOND = 6
+</script>
+
 <script setup lang="ts">
 import { computed } from 'vue'
 import { signDmsParts } from '../lib/degrees'
@@ -48,7 +53,7 @@ const plotRadius = computed(() => ringInner.value - 14)
 const flat = (p: { dist: number; lat: number }) => p.dist * Math.cos((p.lat * Math.PI) / 180)
 const farthest = computed(() => Math.max(...props.path.map(flat), ...props.earth.map(flat), 1e-6))
 /** Beyond Jupiter the Earth's orbit would be a speck at true scale, so distances are drawn by their square roots. */
-const squeezed = computed(() => farthest.value > 6)
+const squeezed = computed(() => farthest.value > SQUEEZED_BEYOND)
 const radius = (dist: number) => plotRadius.value * (dist / farthest.value) ** (squeezed.value ? 0.5 : 1)
 /** A point at a longitude and a radius in the drawing. */
 function polar(lng: number, r: number) {
@@ -166,10 +171,5 @@ const symbol = computed(() => bodySymbol(props.body) || props.name.slice(0, 2))
         <text><tspan :class="bodyGlyphClass(body)">{{ symbol }}</tspan></text>
       </g>
     </svg>
-    <p class="retro-orbits-note">
-      Seen from north of the ecliptic, the signs running anticlockwise from 0° Aries on the right; distances from the Sun
-      {{ squeezed ? 'drawn by their square roots, so that the Earth\'s orbit can be seen' : 'to scale' }}.
-      The mark on the ring is where {{ name }} is seen from the Earth{{ squeezed ? '' : ': the dashed line to it from the Sun runs beside the line of sight' }}; the zodiac itself lies far beyond the drawing.
-    </p>
   </div>
 </template>
