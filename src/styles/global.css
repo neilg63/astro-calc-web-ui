@@ -97,7 +97,8 @@
  *                   .stations-panes (the two panes of Stations), .retro-loop-bodies (the buttons that choose the body drawn),
  *                   .retro-loop-title, .retro-loop-none (no retrograde to show),
  *                   .retro-loop (the Retrograde Loop animation: .retro-loop-controls with .retro-loop-speed, its value in
- *                   .retro-loop-speed-value, and .retro-loop-steps, the buttons to the retrograde before and after;
+ *                   .retro-loop-speed-value, the .retro-loop-repeat checkbox, and .retro-loop-steps, the buttons to the retrograde before and after;
+ *                   .retro-loop-stage, which holds the path's drawing and the .retro-loop-tip tooltips laid over its labels (.is-moment ones can be clicked);
  *                   .retro-loop-readout, a grid of label and value pairs, with .retro-loop-phase (.is-direct, .is-pre,
  *                   .is-retro, .is-post) for the motion; .retro-loop-chart, the path, and .retro-loop-chart.is-line, the span below:
  *                   .retro-loop-zone (the band of degrees passed three times), .retro-loop-grid (.is-sign-edge, .is-ecliptic),
@@ -2754,10 +2755,6 @@ html.has-maximised-view {
   color: var(--acw-text-muted);
 }
 
-#app .retro-loop {
-  max-width: 980px;
-}
-
 #app .retro-loop-controls {
   display: flex;
   flex-wrap: wrap;
@@ -2781,6 +2778,10 @@ html.has-maximised-view {
 #app .retro-loop-speed-value {
   min-width: 4.5em;
   font-variant-numeric: tabular-nums;
+}
+
+#app .retro-loop-repeat {
+  margin: 0;
 }
 
 #app .retro-loop-steps {
@@ -2820,6 +2821,25 @@ html.has-maximised-view {
 #app .retro-loop-phase.is-retro {
   color: var(--acw-retro);
   font-style: italic;
+}
+
+#app .retro-loop-stage {
+  position: relative;
+}
+
+#app .retro-loop-tip {
+  position: absolute;
+}
+
+#app .retro-loop-tip .tooltip-trigger,
+#app .retro-loop-tip .tooltip-trigger > span {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+#app .retro-loop-tip.is-moment {
+  cursor: pointer;
 }
 
 #app .retro-loop-chart {

@@ -151,8 +151,9 @@ function rowClass(body: StationsForBody) {
  */
 const SYNODIC_DAYS: Record<string, number> = { me: 116, ve: 584, ma: 780, ju: 399, sa: 378, ur: 370, ne: 368, pl: 367 }
 const OTHER_SYNODIC_DAYS = 520
-/** The survey starts this many days before its moment, to catch a shadow already entered. */
-const SURVEY_BEFORE = 30
+/** The survey's reach before and after its moment, in synodic periods. */
+const SURVEY_BEFORE = 1.25
+const SURVEY_AFTER = 1.35
 
 interface LoopBody {
   key: string
@@ -167,16 +168,29 @@ interface LoopResult {
 const surveyQuery = useEndpoint<LoopResult>('/timeline')
 const loopQuery = useEndpoint<LoopResult>('/timeline')
 /** The body drawn, and the moment its retrograde is looked for at when that is not the page's. */
-const loop = reactive({ body: '', anchor: null as number | null })
+const loop = reactive({ body: '', anchor: null as number | null, repeat: false, zoom: false })
 /** The bodies offered: those chosen in the form, or the planets when none of them is. */
 const loopBodies = computed(() => (bodies.keys.length ? bodies.keys : OUTER_PLANETS))
 const loopBody = computed(() => (loopBodies.value.includes(loop.body) ? loop.body : loopBodies.value[0]!))
 /** The retrograde on show, from its shadow's start to its end. */
-const loopCycle = ref<{ from: number; start: number; end: number; to: number } | null>(null)
+const loopCycle = ref<LoopCycle | null>(null)
 const loopMissing = ref(false)
 
+/**
+ * A retrograde: its stations (`start`, `end`), its shadow (`from`, `to`) and the span drawn
+ * for it, which runs from the fastest direct motion before it to the fastest after, so that
+ * one retrograde's span takes up where the last one's ended.
+ */
+interface LoopCycle {
+  from: number
+  start: number
+  end: number
+  to: number
+  drawnFrom: number
+  drawnTo: number
+}
 /** The retrogrades in a survey's answer, each from the start of its shadow to the end. */
-function cyclesOf(result: LoopResult | null, body: string) {
+function cyclesOf(result: LoopResult | null, body: string): LoopCycle[] {
   const events = result?.bodies.find((b) => b.key === body)?.stations ?? []
   return events
     .filter((e) => e.type === 'retro-start')
@@ -185,28 +199,33 @@ function cyclesOf(result: LoopResult | null, body: string) {
       if (!e) return []
       const from = events.filter((x) => x.type === 'shadow-start' && x.jd < s.jd).at(-1)?.jd ?? s.jd
       const to = events.find((x) => x.type === 'shadow-end' && x.jd > e.jd)?.jd ?? e.jd
-      return [{ from, start: s.jd, end: e.jd, to }]
+      // Where a peak is not listed, twice the time from the shadow's edge to the station is drawn instead.
+      const margin = Math.max(4, (to - from) * 0.1)
+      const drawnFrom = events.filter((x) => x.type === 'peak' && x.jd < s.jd).at(-1)?.jd ?? s.jd - 2 * (s.jd - from + margin)
+      const drawnTo = events.find((x) => x.type === 'peak' && x.jd > e.jd)?.jd ?? e.jd + 2 * (to - e.jd + margin)
+      return [{ from, start: s.jd, end: e.jd, to, drawnFrom, drawnTo }]
     })
 }
 
 async function submitLoop() {
   const body = loopBody.value
   const at = loop.anchor ?? momentJd()
-  const from = jd6(at - SURVEY_BEFORE)
+  const synodic = SYNODIC_DAYS[body] ?? OTHER_SYNODIC_DAYS
+  // Far enough back and on for the peaks either side of the retrograde round the moment.
+  const from = jd6(at - synodic * SURVEY_BEFORE)
   // One sample in fifty days: the survey is asked for its list of stations alone.
-  await surveyQuery.run({ bodies: body, jd: from, days: (SYNODIC_DAYS[body] ?? OTHER_SYNODIC_DAYS) + 2 * SURVEY_BEFORE, pd: 0.02, stations: 1 })
+  await surveyQuery.run({ bodies: body, jd: from, days: Math.round(synodic * (SURVEY_BEFORE + SURVEY_AFTER)), pd: 0.02, stations: 1 })
   const survey = surveyQuery.data.value
   // Nothing came, as when a page opens on nothing kept, or an older answer is still on show.
   if (!survey || survey.bodies[0]?.key !== body || Math.abs(survey.start_date.jd - from) > 1e-5) return
   const cycles = cyclesOf(survey, body)
-  // The retrograde whose shadow holds the moment, or the next one, or failing both the last.
-  const cycle = cycles.find((c) => at >= c.from && at <= c.to) ?? cycles.find((c) => c.from > at) ?? cycles.at(-1) ?? null
+  // The retrograde whose span holds the moment, or the next one, or failing both the last.
+  const cycle = cycles.find((c) => at >= c.drawnFrom && at < c.drawnTo) ?? cycles.find((c) => c.drawnFrom > at) ?? cycles.at(-1) ?? null
   loopCycle.value = cycle
   loopMissing.value = !cycle
   if (!cycle) return
-  const margin = Math.max(4, (cycle.to - cycle.from) * 0.1)
-  const span = cycle.to - cycle.from + 2 * margin
-  loopQuery.run({ bodies: `${body},su`, jd: jd6(cycle.from - margin), days: Number(span.toFixed(2)), pd: span < 100 ? 4 : span < 200 ? 2 : 1, stations: 1, pheno: 1 })
+  const span = cycle.drawnTo - cycle.drawnFrom
+  loopQuery.run({ bodies: `${body},su`, jd: jd6(cycle.drawnFrom), days: Number(span.toFixed(2)), pd: span < 100 ? 4 : span < 200 ? 2 : 1, stations: 1, pheno: 1 })
 }
 const jd6 = (jd: number) => Number(jd.toFixed(6))
 
@@ -219,7 +238,7 @@ function chooseLoopBody(key: string) {
 function stepLoop(direction: 1 | -1) {
   const cycle = loopCycle.value
   if (!cycle) return
-  loop.anchor = direction > 0 ? cycle.to + 1 : cycle.start - (SYNODIC_DAYS[loopBody.value] ?? OTHER_SYNODIC_DAYS)
+  loop.anchor = direction > 0 ? cycle.drawnTo + 1 : cycle.drawnFrom - 1
   runButton.value?.send('kept')
 }
 // Another moment in the form looks for the retrograde round it.
@@ -318,7 +337,8 @@ const perPage = usePerPage()
   <b-tabs v-model="activePane" size="is-small" :animated="false" class="rise-sets-tabs stations-panes">
   <b-tab-item :label="TABS[0].label" :icon="TABS[0].icon">
     <p class="view-subtitle subtitle">
-      One body's path across the sky through the retrograde at the moment, or the next one: from the day it enters the shadow to the day it leaves it.
+      One body's path across the sky through the retrograde at the moment, or the next one: from its fastest direct motion before to its fastest after, where the next one takes over.
+      At the end the next retrograde plays, unless Repeat is ticked.
       Drag the line at the foot to move through the span.
     </p>
     <div class="retro-loop-bodies buttons has-addons">
@@ -331,7 +351,7 @@ const perPage = usePerPage()
         <p v-if="loopCycle" class="result-summary retro-loop-title">
           <GlyphText :text="withBodySymbol(loopBody, bodyName(loopBody))" /> retrograde from {{ date.date(loopCycle.start) }} to {{ date.date(loopCycle.end) }} (UTC)
         </p>
-        <RetrogradeLoop v-if="loopData" :body="loopBody" :name="bodyName(loopBody)" :bodies="loopData.bodies" :active="pane === 'loop'" @previous="stepLoop(-1)" @next="stepLoop(1)" />
+        <RetrogradeLoop v-if="loopData" :body="loopBody" :name="bodyName(loopBody)" :bodies="loopData.bodies" :active="pane === 'loop'" v-model:repeat="loop.repeat" v-model:zoom="loop.zoom" @previous="stepLoop(-1)" @next="stepLoop(1)" />
       </template>
     </ResultPanel>
     <p v-if="loopMissing && !loopLoading" class="retro-loop-none">No retrograde of {{ bodyName(loopBody) }} was found near this moment.</p>
