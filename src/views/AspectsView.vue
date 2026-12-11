@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import InfoNote from '../components/InfoNote.vue'
 import ControlPanel from '../components/ControlPanel.vue'
 import { usePerPage } from '../lib/paging'
 import RowsPerPage from '../components/RowsPerPage.vue'
@@ -63,7 +64,7 @@ const perPage = usePerPage()
     <RunButton :loading="loading" @click="submit" />
   </ControlPanel>
 
-  <p class="view-subtitle subtitle">Every aspect between the selected bodies, by ecliptic longitude.</p>
+  <InfoNote>Every aspect between the selected bodies, by ecliptic longitude.</InfoNote>
 
   <ResultPanel :data="data" :error="error" :loading="loading" :last-url="lastUrl">
     <template #default="{ data: res }">

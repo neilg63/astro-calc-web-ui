@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import InfoNote from '../components/InfoNote.vue'
 import ControlPanel from '../components/ControlPanel.vue'
 import BodyKey from '../components/BodyKey.vue'
 import RunButton from '../components/RunButton.vue'
@@ -141,9 +142,9 @@ function submit() {
 
     <b-tabs v-model="activeTab" size="is-small" :animated="false" class="rise-sets-tabs transposed-tabs">
       <b-tab-item :label="TABS[0].label" :icon="TABS[0].icon">
-        <p class="view-subtitle subtitle">
+        <InfoNote>
           Where bodies stood at a historic moment, held as fixed points of the zodiac and placed in the sky of another moment and place.
-        </p>
+        </InfoNote>
         <ResultPanel :data="positionsQuery.data.value" :error="positionsQuery.error.value" :loading="positionsQuery.loading.value" :last-url="positionsQuery.lastUrl.value">
           <template #default="{ data: res }">
             <p class="result-summary">
@@ -168,9 +169,9 @@ function submit() {
       </b-tab-item>
 
       <b-tab-item :label="TABS[1].label" :icon="TABS[1].icon">
-        <p class="view-subtitle subtitle">
+        <InfoNote>
           Rise, set and meridian transits of the points where bodies stood at a historic moment, for each local day at another place.
-        </p>
+        </InfoNote>
         <ResultPanel :data="transitsQuery.data.value" :error="transitsQuery.error.value" :loading="transitsQuery.loading.value" :last-url="transitsQuery.lastUrl.value">
           <template #default="{ data: res }">
             <p class="result-summary">

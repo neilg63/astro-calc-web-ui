@@ -324,15 +324,6 @@ function onKey(event: KeyboardEvent) {
 
 <template>
   <div v-if="ready" ref="root" class="moon-cycle fullscreen-view">
-    <div class="moon-cycle-controls">
-      <b-button size="is-small" :icon-left="playing ? 'pause' : 'play'" @click="playing = !playing">{{ playing ? 'Pause' : 'Play' }}</b-button>
-      <label class="moon-cycle-speed">
-        Speed
-        <input v-model.number="speed" type="range" min="1" max="72" aria-label="Hours of the span played each second" />
-        <span class="moon-cycle-speed-value">{{ speedLabel }}</span>
-      </label>
-      <FullscreenToggle :active="fullscreen.active.value" @toggle="fullscreen.toggle" />
-    </div>
 
     <dl class="moon-cycle-readout">
       <div><dt>Time</dt><dd><UtcTime :value="jd" /></dd></div>
@@ -435,6 +426,15 @@ function onKey(event: KeyboardEvent) {
         @keydown="onKey"
       />
     </svg>
+    </div>
+    <div class="moon-cycle-controls">
+      <b-button size="is-small" :icon-left="playing ? 'pause' : 'play'" @click="playing = !playing">{{ playing ? 'Pause' : 'Play' }}</b-button>
+      <label class="moon-cycle-speed">
+        Speed
+        <input v-model.number="speed" type="range" min="1" max="72" aria-label="Hours of the span played each second" />
+        <span class="moon-cycle-speed-value">{{ speedLabel }}</span>
+      </label>
+      <FullscreenToggle :active="fullscreen.active.value" @toggle="fullscreen.toggle" />
     </div>
   </div>
 </template>

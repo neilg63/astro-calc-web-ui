@@ -375,33 +375,6 @@ const place = computed(() => {
       The dial needs at least 12 samples per day to find when each sign rises.
     </b-notification>
     <template v-else>
-      <div class="timeline-wheel-controls">
-        <b-button size="is-small" type="is-primary" :icon-left="playing ? 'pause' : 'play'" @click="toggle">
-          {{ playing ? 'Pause' : position >= last ? 'Replay' : 'Sweep' }}
-        </b-button>
-        <b-tooltip :label="canGoLive() ? 'Follow the clock' : 'The present moment is outside this timeline'" position="is-bottom">
-          <b-button size="is-small" icon-left="clock-outline" :type="live ? 'is-info' : undefined" :disabled="!canGoLive()" :aria-pressed="live" @click="toggleLive">Live</b-button>
-        </b-tooltip>
-        <b-tooltip v-if="reference !== null" label="Back to the reference time" position="is-bottom">
-          <b-button size="is-small" icon-left="target" aria-label="Back to the reference time" :disabled="position === reference" @click="toReference" />
-        </b-tooltip>
-        <b-field class="timeline-wheel-speed" label="Speed" label-position="on-border">
-          <b-select v-model="secondsPerDay" size="is-small">
-            <option v-for="s in SPEEDS" :key="s" :value="s">{{ s }} s / day</option>
-          </b-select>
-        </b-field>
-        <input
-          class="timeline-wheel-slider"
-          type="range"
-          :min="first"
-          :max="last"
-          step="any"
-          :value="position"
-          aria-label="Position in the timeline"
-          @input="seek(Number(($event.target as HTMLInputElement).value))"
-        />
-        <FullscreenToggle :active="fullscreen.active.value" @toggle="fullscreen.toggle" />
-      </div>
 
       <svg class="ascendant-dial-chart" :viewBox="layout.viewBox" role="img" aria-label="The signs rising through the day, with a hand at the time shown">
         <g v-for="s in layout.wedges" :key="`${day}-${s.index}`">
@@ -445,6 +418,33 @@ const place = computed(() => {
         </g>
         <circle class="ascendant-dial-hub" :cx="CX" :cy="CY" r="5" />
       </svg>
+      <div class="timeline-wheel-controls">
+        <b-button size="is-small" type="is-primary" :icon-left="playing ? 'pause' : 'play'" @click="toggle">
+          {{ playing ? 'Pause' : position >= last ? 'Replay' : 'Sweep' }}
+        </b-button>
+        <b-tooltip :label="canGoLive() ? 'Follow the clock' : 'The present moment is outside this timeline'" position="is-bottom">
+          <b-button size="is-small" icon-left="clock-outline" :type="live ? 'is-info' : undefined" :disabled="!canGoLive()" :aria-pressed="live" @click="toggleLive">Live</b-button>
+        </b-tooltip>
+        <b-tooltip v-if="reference !== null" label="Back to the reference time" position="is-bottom">
+          <b-button size="is-small" icon-left="target" aria-label="Back to the reference time" :disabled="position === reference" @click="toReference" />
+        </b-tooltip>
+        <b-field class="timeline-wheel-speed" label="Speed" label-position="on-border">
+          <b-select v-model="secondsPerDay" size="is-small">
+            <option v-for="s in SPEEDS" :key="s" :value="s">{{ s }} s / day</option>
+          </b-select>
+        </b-field>
+        <input
+          class="timeline-wheel-slider"
+          type="range"
+          :min="first"
+          :max="last"
+          step="any"
+          :value="position"
+          aria-label="Position in the timeline"
+          @input="seek(Number(($event.target as HTMLInputElement).value))"
+        />
+        <FullscreenToggle :active="fullscreen.active.value" @toggle="fullscreen.toggle" />
+      </div>
 
       <p class="ascendant-dial-legend">The day runs anticlockwise · wedge size = time the sign holds the ascendant · outer labels = when each sign starts rising</p>
     </template>

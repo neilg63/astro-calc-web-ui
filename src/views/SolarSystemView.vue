@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import InfoNote from '../components/InfoNote.vue'
 import ControlPanel from '../components/ControlPanel.vue'
 import { usePerPage } from '../lib/paging'
 import RowsPerPage from '../components/RowsPerPage.vue'
@@ -369,9 +370,9 @@ const perPage = usePerPage()
       <RunButton :loading="loading" @click="submit" />
     </ControlPanel>
 
-    <p class="view-subtitle subtitle">
+    <InfoNote>
       The planets and the Moon as they orbit the Sun, and where each is seen from the Earth: heliocentric and geocentric positions on the tropical zodiac, one a day for up to twenty years from the start date.
-    </p>
+    </InfoNote>
 
     <ResultPanel :data="data" :error="error" :loading="loading" :last-url="lastUrl">
       <template #default>
@@ -380,6 +381,26 @@ const perPage = usePerPage()
         <b-tabs v-model="activeTab" size="is-small" :animated="false" class="rise-sets-tabs solar-system-tabs">
           <b-tab-item label="Orbits" icon="orbit">
             <div ref="orbitView" class="orbit-view fullscreen-view">
+
+            <svg class="orbit-chart" :class="`shows-${range}`" :viewBox="`${-R - 60} ${-R - 30} ${2 * R + 120} ${2 * R + 60}`" role="img" aria-label="The planets around the Sun on the day shown, seen from north of the ecliptic">
+              <line class="orbit-axis" :x1="-R" y1="0" :x2="R" y2="0" />
+              <line class="orbit-axis" x1="0" :y1="-R" x2="0" :y2="R" />
+              <text v-for="d in DIRECTIONS" :key="d.label" class="orbit-direction" :x="d.x" :y="d.y" :text-anchor="d.anchor"><GlyphText svg :text="d.label" /></text>
+
+              <g v-for="t in tracks" :key="t.key" class="orbit-body" :class="`orbit-body-${t.key}`">
+                <circle class="orbit-guide" cx="0" cy="0" :r="t.mean" />
+                <polyline class="orbit-track" :points="t.points" />
+              </g>
+              <line v-for="s in sights" :key="s.key" class="orbit-sight" :class="`orbit-body-${s.key}`" :x1="s.x1" :y1="s.y1" :x2="s.x2" :y2="s.y2" />
+              <text class="orbit-symbol orbit-sun" x="0" y="0"><title>Sun</title><tspan :class="bodyGlyphClass('su')">{{ bodySymbol('su') }}</tspan></text>
+              <g v-for="o in orbits" :key="o.key" class="orbit-body" :class="`orbit-body-${o.key}`">
+                <text v-if="o.key !== 'su'" class="orbit-symbol" :x="o.x" :y="o.y"><title>{{ o.name }}</title><tspan :class="bodyGlyphClass(o.key)">{{ bodySymbol(o.key) }}</tspan></text>
+                <text class="orbit-label" :x="o.labelX" :y="o.labelY" :text-anchor="o.anchor" dominant-baseline="central">
+                  <tspan class="orbit-label-name">{{ o.name }}</tspan><tspan v-if="o.geo" class="orbit-label-geo" dx="5"><GlyphText svg :text="o.geo" /></tspan>
+                </text>
+              </g>
+              <text v-if="moon" class="orbit-symbol orbit-moon" :x="moon.x" :y="moon.y"><title>{{ moonTitle }}</title><tspan :class="bodyGlyphClass('mo')">{{ bodySymbol('mo') }}</tspan></text>
+            </svg>
             <div class="orbit-controls">
               <b-field class="orbit-range" aria-label="Planets shown">
                 <b-tooltip v-for="r in RANGES" :key="r.key" class="orbit-range-option" :label="rangeTooltip(r)" position="is-bottom" multilined>
@@ -401,26 +422,6 @@ const perPage = usePerPage()
               <b-checkbox v-model="sightLines" class="orbit-sight-toggle" size="is-small">Sight lines</b-checkbox>
               <FullscreenToggle :active="fullscreen.active.value" @toggle="fullscreen.toggle" />
             </div>
-
-            <svg class="orbit-chart" :class="`shows-${range}`" :viewBox="`${-R - 60} ${-R - 30} ${2 * R + 120} ${2 * R + 60}`" role="img" aria-label="The planets around the Sun on the day shown, seen from north of the ecliptic">
-              <line class="orbit-axis" :x1="-R" y1="0" :x2="R" y2="0" />
-              <line class="orbit-axis" x1="0" :y1="-R" x2="0" :y2="R" />
-              <text v-for="d in DIRECTIONS" :key="d.label" class="orbit-direction" :x="d.x" :y="d.y" :text-anchor="d.anchor"><GlyphText svg :text="d.label" /></text>
-
-              <g v-for="t in tracks" :key="t.key" class="orbit-body" :class="`orbit-body-${t.key}`">
-                <circle class="orbit-guide" cx="0" cy="0" :r="t.mean" />
-                <polyline class="orbit-track" :points="t.points" />
-              </g>
-              <line v-for="s in sights" :key="s.key" class="orbit-sight" :class="`orbit-body-${s.key}`" :x1="s.x1" :y1="s.y1" :x2="s.x2" :y2="s.y2" />
-              <text class="orbit-symbol orbit-sun" x="0" y="0"><title>Sun</title><tspan :class="bodyGlyphClass('su')">{{ bodySymbol('su') }}</tspan></text>
-              <g v-for="o in orbits" :key="o.key" class="orbit-body" :class="`orbit-body-${o.key}`">
-                <text v-if="o.key !== 'su'" class="orbit-symbol" :x="o.x" :y="o.y"><title>{{ o.name }}</title><tspan :class="bodyGlyphClass(o.key)">{{ bodySymbol(o.key) }}</tspan></text>
-                <text class="orbit-label" :x="o.labelX" :y="o.labelY" :text-anchor="o.anchor" dominant-baseline="central">
-                  <tspan class="orbit-label-name">{{ o.name }}</tspan><tspan v-if="o.geo" class="orbit-label-geo" dx="5"><GlyphText svg :text="o.geo" /></tspan>
-                </text>
-              </g>
-              <text v-if="moon" class="orbit-symbol orbit-moon" :x="moon.x" :y="moon.y"><title>{{ moonTitle }}</title><tspan :class="bodyGlyphClass('mo')">{{ bodySymbol('mo') }}</tspan></text>
-            </svg>
             <p class="orbit-note">
               Seen from north of the ecliptic. The solid arcs are the travel over the span, the dashed circles each planet's mean distance. Inner and Rocky are at true scale; in Core and Outer, distances are compressed so that every orbit fits.
               <template v-if="chosenRange.moon">The Moon is drawn beside the Earth in its true direction, but not at its true distance.</template>

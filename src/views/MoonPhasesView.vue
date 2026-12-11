@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import InfoNote from '../components/InfoNote.vue'
 import ControlPanel from '../components/ControlPanel.vue'
 import RunButton from '../components/RunButton.vue'
 import { computed, reactive, ref, watch } from 'vue'
@@ -283,10 +284,10 @@ function submit() {
 
     <b-tabs v-model="activeTab" size="is-small" :animated="false" class="rise-sets-tabs moon-tabs">
       <b-tab-item :label="TABS[0].label" :icon="TABS[0].icon">
-        <p class="view-subtitle subtitle">
+        <InfoNote>
           {{ CYCLE_DAYS }} days of the Moon from the moment: its lit face, its place in the zodiac against the Sun's, and both in the sky of the place chosen.
           Drag the line at the foot to move through the span.
-        </p>
+        </InfoNote>
         <ResultPanel :data="cycle" :error="cycleError" :loading="cycleLoading" :last-url="skyQuery.lastUrl.value">
           <template #default>
             <MoonCycle v-if="cycle" :hor="cycle.hor" :ecl="cycle.ecl" :phases="cycle.phases" :tithis="cycle.tithis" :active="tab === 'cycle'" />
@@ -317,11 +318,11 @@ function submit() {
       </b-tab-item>
 
       <b-tab-item v-for="pane in [TABS[2], TABS[3]]" :key="pane.key" :label="pane.label" :icon="pane.icon">
-        <p class="view-subtitle subtitle">
+        <InfoNote>
           <template v-if="pane.key === 'tithis'">The lunar days of the Indian calendar: thirty 12° steps of the Moon's elongation from the Sun.</template>
           <template v-else>The sixty half tithis, 6° steps of the Moon's elongation from the Sun: all four Moon phases fall on their boundaries.</template>
           Times are geocentric, the same everywhere on Earth.
-        </p>
+        </InfoNote>
         <ResultPanel
           v-if="tab === pane.key"
           :data="showsKaranas === (pane.key === 'karanas') ? tithisQuery.data.value : null"

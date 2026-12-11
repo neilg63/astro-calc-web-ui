@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import InfoNote from '../components/InfoNote.vue'
 import ControlPanel from '../components/ControlPanel.vue'
 import BodyKey from '../components/BodyKey.vue'
 import RunButton from '../components/RunButton.vue'
@@ -197,10 +198,10 @@ function submit() {
 
     <b-tabs v-model="activeTab" size="is-small" :animated="false" class="rise-sets-tabs rise-set-tabs">
       <b-tab-item :label="TABS[0].label" :icon="TABS[0].icon">
-        <p class="view-subtitle subtitle">
+        <InfoNote>
           The bodies' paths over the place, from half a day before the local day of the moment to half a day after it.
           Drag the lanes at the foot to move through the span.
-        </p>
+        </InfoNote>
         <ResultPanel :data="pathsQuery.data.value" :error="pathsQuery.error.value" :loading="pathsQuery.loading.value" :last-url="pathsQuery.lastUrl.value">
           <template #default="{ data: res }">
             <TransitPaths :result="res as TransitEventsResult" :active="tab === 'paths'" />
@@ -209,7 +210,7 @@ function submit() {
       </b-tab-item>
 
       <b-tab-item :label="TABS[1].label" :icon="TABS[1].icon">
-        <p class="view-subtitle subtitle">The risings, settings and meridian transits around the moment.</p>
+        <InfoNote>The risings, settings and meridian transits around the moment.</InfoNote>
         <ResultPanel :data="dayQuery.data.value" :error="dayQuery.error.value" :loading="dayQuery.loading.value" :last-url="dayQuery.lastUrl.value">
           <template #default="{ data: res }">
             <b-table :data="(res as RiseSetResult).bodies" striped narrowed>
@@ -228,7 +229,7 @@ function submit() {
       </b-tab-item>
 
       <b-tab-item :label="TABS[2].label" :icon="TABS[2].icon">
-        <p class="view-subtitle subtitle">Rise, set and meridian transits for each local day, with the altitude range.</p>
+        <InfoNote>Rise, set and meridian transits for each local day, with the altitude range.</InfoNote>
         <ResultPanel :data="daysQuery.data.value" :error="daysQuery.error.value" :loading="daysQuery.loading.value" :last-url="daysQuery.lastUrl.value">
           <template #default="{ data: res }">
             <p class="result-summary">{{ optionsSummary((res as RiseSetsResult).options) }}</p>
@@ -253,7 +254,7 @@ function submit() {
       </b-tab-item>
 
       <b-tab-item :label="TABS[3].label" :icon="TABS[3].icon">
-        <p class="view-subtitle subtitle">The sunrise-to-sunrise day containing the date, with ghati/vighati time units.</p>
+        <InfoNote>The sunrise-to-sunrise day containing the date, with ghati/vighati time units.</InfoNote>
         <ResultPanel :data="indianQuery.data.value" :error="indianQuery.error.value" :loading="indianQuery.loading.value" :last-url="indianQuery.lastUrl.value">
           <template #default="{ data: res }">
             <IndianDayTable :result="res as IndianDayResult" />

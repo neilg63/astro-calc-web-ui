@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import InfoNote from '../components/InfoNote.vue'
 import ControlPanel from '../components/ControlPanel.vue'
 import { computed, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -298,7 +299,7 @@ function submit() {
       <RunButton ref="runButton" :loading="loading" @click="submit" />
     </ControlPanel>
 
-    <p class="view-subtitle subtitle">{{ blurb }}</p>
+    <InfoNote>{{ blurb }}</InfoNote>
 
     <b-tabs v-model="activeTab" size="is-small" :animated="false" class="rise-sets-tabs positions-tabs">
       <b-tab-item :label="TABS[0]!.label" :icon="TABS[0]!.icon">

@@ -1,6 +1,8 @@
 <script lang="ts">
 /** Whether the last loop drawn was playing, so that the next one goes on as it was though it is drawn afresh. */
 let wasPlaying: boolean | null = null
+/** The loop's width over its height as last drawn in the page: kept over the whole screen, and from one retrograde to the next. */
+let loopShape = 3
 </script>
 
 <script setup lang="ts">
@@ -15,6 +17,7 @@ import { round } from '../lib/format'
 import GlyphText from './GlyphText.vue'
 import UtcTime from './UtcTime.vue'
 import DegreeValue from './DegreeValue.vue'
+import FullscreenToggle from './FullscreenToggle.vue'
 import RetrogradePhases from './RetrogradePhases.vue'
 import RetrogradeOrbits, { SQUEEZED_BEYOND } from './RetrogradeOrbits.vue'
 import type { MotionEvent, MotionSample } from '../api/types'
@@ -48,8 +51,13 @@ const props = defineProps<{
    * samples to carry `helio` positions and the Earth (`ea`) to be among the bodies.
    */
   view?: 'loop' | 'phases' | 'orbits'
+  /**
+   * Whether the block round the drawing (the nearest `.fullscreen-view`, which the parent owns so
+   * that it outlasts a change of retrograde) has the whole screen: the drawing then fills it.
+   */
+  fullscreen?: boolean
 }>()
-const emit = defineEmits<{ previous: []; next: [] }>()
+const emit = defineEmits<{ previous: []; next: []; 'toggle-fullscreen': [] }>()
 /** Whether the span plays again at its end, rather than going on to the next retrograde. */
 const repeat = defineModel<boolean>('repeat', { default: false })
 /** Whether only the retrograde and its shadows are drawn, rather than the whole span given. */
@@ -59,10 +67,14 @@ const zoom = defineModel<boolean>('zoom', { default: false })
 const root = ref<HTMLElement | null>(null)
 const chart = ref<HTMLElement | null>(null)
 const readout = ref<HTMLElement | null>(null)
+/** The buttons, which stand under the line of the span. */
+const controls = ref<HTMLElement | null>(null)
+/** The settings, the moment and the speed, which stand over it. */
+const head = ref<HTMLElement | null>(null)
 const SPAN_LINE_HEIGHT = 64
 /** The phases are no taller than this: their boxes in the top corners, and the labels of the line just under them. */
 const PHASES_TALLEST = 340
-const size = reactive({ width: 760, height: 404 })
+const size = reactive({ width: 760, height: 404, above: 0 })
 function measure() {
   const width = root.value?.clientWidth
   if (!width) return
@@ -71,12 +83,22 @@ function measure() {
   // span beneath it, so that both are in sight at once; within reason for the width.
   // Figures standing above the drawing, not over it, come off the room as well.
   const figures = readout.value && !readout.value.classList.contains('is-over') ? readout.value.getBoundingClientRect().height + 8 : 0
-  const top = (chart.value?.getBoundingClientRect().top ?? 300) + window.scrollY + figures
-  const room = window.innerHeight - top - SPAN_LINE_HEIGHT - 16
+  // Over the whole screen it is that block which scrolls, not the page.
+  const screen = props.fullscreen ? root.value?.closest<HTMLElement>('.fullscreen-view') : null
+  const edge = chart.value?.getBoundingClientRect().top ?? 300
+  const top = (screen ? edge - screen.getBoundingClientRect().top + screen.scrollTop : edge + window.scrollY) + figures
+  const room = (screen ? screen.clientHeight : window.innerHeight) - top - SPAN_LINE_HEIGHT - [head.value?.classList.contains('is-over') ? null : head.value, controls.value].reduce((sum, row) => sum + (row ? row.getBoundingClientRect().height + 8 : 0), 0) - 16
   // The orbits are round, and want more height than the other drawings can do with.
   // The phases need no more than their hill and the labels over it.
-  const most = props.view === 'phases' ? Math.min(room, PHASES_TALLEST) : room
-  size.height = Math.round(Math.max(props.view === 'orbits' ? 420 : 280, Math.min(most, size.width * 0.9)))
+  const most = props.view === 'phases' && !screen ? Math.min(room, PHASES_TALLEST) : room
+  // The loop keeps over the whole screen the wide shape it has in the page: taller, its latitudes would be stretched.
+  const loop = (props.view ?? 'loop') === 'loop'
+  const widest = loop && screen ? Math.min(most, size.width / loopShape) : most
+  size.height = Math.round(Math.max(props.view === 'orbits' ? 420 : 280, Math.min(widest, size.width * 0.9)))
+  // What stands in the block above the drawing itself: figures in a row, settings not laid over it.
+  const drawing = chart.value?.querySelector('svg')
+  size.above = drawing && chart.value ? Math.round(drawing.getBoundingClientRect().top - chart.value.getBoundingClientRect().top) : 0
+  if (loop && !screen) loopShape = Math.max(2, size.width / size.height)
 }
 let observer: ResizeObserver | null = null
 watch(root, (element) => {
@@ -87,14 +109,16 @@ watch(root, (element) => {
   observer.observe(element)
 })
 onMounted(() => window.addEventListener('resize', measure))
-watch(() => props.view, measure, { flush: 'post' })
+watch(() => [props.view, props.fullscreen], measure, { flush: 'post' })
 onBeforeUnmount(() => {
   observer?.disconnect()
   window.removeEventListener('resize', measure)
 })
 const W = computed(() => size.width)
 /** The chart: the plot's edges within the drawing. */
-const PLOT = computed(() => ({ left: 58, right: W.value - 18, top: 18, bottom: size.height - 52 }))
+/** Over the path's frame, where there is room, a band for the moment and the settings: clear of the path and its labels. */
+const HEAD_BAND = 36
+const PLOT = computed(() => ({ left: 58, right: W.value - 18, top: W.value >= 720 ? 12 + HEAD_BAND : 18, bottom: size.height - 52 }))
 const CHART_BOX = computed(() => `0 0 ${W.value} ${size.height}`)
 /** The line of the span. */
 const LINE = computed(() => ({ left: 40, right: W.value - 40, y: 30 }))
@@ -426,7 +450,40 @@ const readoutBox = computed<Box | null>(() => {
 const reserved = computed<Box[]>(() => [
   ...(readoutBox.value ? [{ ...readoutBox.value, bottom: Math.max(readoutBox.value.bottom, readoutBox.value.top + 7 * 19 + 12) }] : []),
   ...(notesBox.value ? [notesBox.value] : []),
+  ...headBoxes.value,
 ])
+
+// ---- The settings, laid over the drawing ----
+
+const HEAD_PART = { width: 262, height: 32 }
+const OPTIONS_WIDTH = 236
+/** Where the speed, the settings and the moment lie in the drawing, for the labels to keep clear of; none where they stand above it. */
+const headParts = computed<{ speed: Box; options: Box; moment: Box | null } | null>(() => {
+  if (W.value < 720) return null
+  const box = (left: number, top: number, width = HEAD_PART.width): Box => ({ left, top, right: left + width, bottom: top + HEAD_PART.height })
+  // In the top right corner, one over the other, with the key under them; the figures give the moment already.
+  if (readoutBox.value) {
+    const left = W.value - 8 - NOTES_WIDTH
+    return { speed: box(left, 6, NOTES_WIDTH), options: box(left, 6 + HEAD_PART.height, NOTES_WIDTH), moment: null }
+  }
+  // In the band over the path's frame: the settings at its right end, the speed before them, the moment in the middle if it fits.
+  const top = 8
+  const options = box(PLOT.value.right - OPTIONS_WIDTH, top, OPTIONS_WIDTH)
+  const speed = box(options.left - 8 - HEAD_PART.width, top)
+  const moment = box(W.value / 2 - 110, top, 220)
+  return { speed, options, moment: moment.right + 8 <= speed.left ? moment : null }
+})
+const headBoxes = computed<Box[]>(() => {
+  const parts = headParts.value
+  return parts ? [parts.speed, parts.options, ...(parts.moment ? [parts.moment] : [])] : []
+})
+/** The same as styles: the block's own coordinates start above the drawing where figures stand there. */
+const headSpots = computed(() => {
+  const parts = headParts.value
+  if (!parts) return null
+  const spot = (box: Box) => ({ left: `${box.left}px`, top: `${box.top + size.above}px`, width: `${box.right - box.left}px` })
+  return { speed: spot(parts.speed), options: spot(parts.options), moment: parts.moment ? spot(parts.moment) : null }
+})
 
 // ---- What the drawing's colours and marks mean ----
 
@@ -462,7 +519,8 @@ const notesBox = computed<Box | null>(() => {
   if (!room) return null
   const lines = Math.ceil(explanation.value.length / 44)
   const height = key.value.length * 18 + lines * 17 + 22
-  const top = 6
+  // In the right corner it stands under the speed and the settings.
+  const top = boxesSide.value !== 'left' && W.value >= 720 ? 6 + 2 * HEAD_PART.height + 4 : 6
   // On the left it stands inside the figures, which keep the corner.
   const left = boxesSide.value === 'left' ? 8 + READOUT_WIDTH + 8 : W.value - width - 8
   return { left, top, right: left + width, bottom: top + height }
@@ -587,27 +645,6 @@ function show(marker: Marker) {
 
 <template>
   <div v-if="cycle && track.length > 1" ref="root" class="retro-loop">
-    <div class="retro-loop-controls">
-      <b-button size="is-small" :icon-left="playing ? 'pause' : 'play'" @click="playing = !playing">{{ playing ? 'Pause' : 'Play' }}</b-button>
-      <label class="retro-loop-speed">
-        Speed
-        <input v-model.number="speed" type="range" min="1" max="30" aria-label="Days of the span played each second" />
-        <span class="retro-loop-speed-value">{{ speed }} d / s</span>
-      </label>
-      <b-checkbox v-model="repeat" size="is-small" class="retro-loop-repeat" title="Play this retrograde again at its end, rather than going on to the next one">Repeat</b-checkbox>
-      <b-button size="is-small" :icon-left="zoom ? 'magnify-minus-outline' : 'magnify-plus-outline'" :title="zoom ? 'Show the whole span, from one fastest direct motion to the next' : 'Show only the retrograde and its shadows'" @click="zoom = !zoom">{{ zoom ? 'Zoom out' : 'Zoom in' }}</b-button>
-      <b-tooltip v-if="!notesBox" class="retro-loop-info" position="is-bottom" multilined>
-        <b-button size="is-small" icon-left="information-outline" aria-label="What the drawing shows" />
-        <template #content>
-          <ul class="retro-loop-legend is-listed"><li v-for="item in key" :key="item.phase" :class="`is-${item.phase}`">{{ item.text }}</li></ul>
-          <p class="retro-loop-explanation">{{ explanation }}</p>
-        </template>
-      </b-tooltip>
-      <span class="retro-loop-steps">
-        <b-button size="is-small" icon-left="chevron-left" @click="$emit('previous')">Previous</b-button>
-        <b-button size="is-small" icon-right="chevron-right" @click="$emit('next')">Next</b-button>
-      </span>
-    </div>
 
     <div ref="chart" class="retro-loop-view">
     <!-- The moment in figures: a small table in the drawing's top left corner, or above it where there is no room. -->
@@ -623,6 +660,27 @@ function show(marker: Marker) {
     <div v-if="notesBox" class="retro-loop-notes" :style="{ left: `${notesBox.left}px`, top: `${notesBox.top}px`, width: `${notesBox.right - notesBox.left}px` }">
       <ul class="retro-loop-legend is-listed"><li v-for="item in key" :key="item.phase" :class="`is-${item.phase}`">{{ item.text }}</li></ul>
       <p class="retro-loop-explanation">{{ explanation }}</p>
+    </div>
+    <!-- The moment on show and the speed: laid over the drawing, or above it where there is no room. -->
+    <div ref="head" class="retro-loop-head" :class="{ 'is-over': headSpots }">
+      <strong v-if="headSpots?.moment" class="retro-loop-moment" :style="headSpots?.moment"><UtcTime :value="jd" /></strong>
+      <label class="retro-loop-speed" :style="headSpots?.speed">
+        Speed
+        <input v-model.number="speed" type="range" min="1" max="30" aria-label="Days of the span played each second" />
+        <span class="retro-loop-speed-value">{{ speed }} d / s</span>
+      </label>
+      <span class="retro-loop-options" :style="headSpots?.options">
+        <b-checkbox v-model="repeat" size="is-small" class="retro-loop-repeat" title="Play this retrograde again at its end, rather than going on to the next one">Repeat</b-checkbox>
+        <b-button size="is-small" :icon-left="zoom ? 'magnify-minus-outline' : 'magnify-plus-outline'" :title="zoom ? 'Show the whole span, from one fastest direct motion to the next' : 'Show only the retrograde and its shadows'" @click="zoom = !zoom">{{ zoom ? 'Zoom out' : 'Zoom in' }}</b-button>
+        <b-tooltip v-if="!notesBox" class="retro-loop-info" position="is-top" multilined>
+          <b-button size="is-small" icon-left="information-outline" aria-label="What the drawing shows" />
+          <template #content>
+            <ul class="retro-loop-legend is-listed"><li v-for="item in key" :key="item.phase" :class="`is-${item.phase}`">{{ item.text }}</li></ul>
+            <p class="retro-loop-explanation">{{ explanation }}</p>
+          </template>
+        </b-tooltip>
+        <FullscreenToggle :active="!!fullscreen" @toggle="$emit('toggle-fullscreen')" />
+      </span>
     </div>
     <RetrogradePhases v-if="view === 'phases'" :width="W" :height="size.height" :body="body" :name="name" :start="start" :end="end" :jd="jd" :phase="now.phase" :cycle="cycle" :markers="markers" :track="track" :when-tip="whenTip" :reserved="reserved" @show="show" />
     <RetrogradeOrbits v-else-if="view === 'orbits' && helioPath.length > 1 && helioEarth.length > 1" :width="W" :height="size.height" :body="body" :name="name" :jd="jd" :phase="now.phase" :lng="now.lng" :cycle="cycle" :markers="markers" :path="helioPath" :earth="helioEarth" :phase-at="phaseAt" />
@@ -716,6 +774,16 @@ function show(marker: Marker) {
         @keydown="onKey"
       />
     </svg>
+
+    <div ref="controls" class="retro-loop-controls">
+      <span class="retro-loop-edge">{{ backward ? 'End date' : 'Start date' }}: <strong><UtcTime :value="backward ? end : start" /></strong></span>
+      <span class="retro-loop-transport">
+        <button type="button" :aria-label="`The retrograde of ${name} before this one`" @click="$emit('previous')"><b-icon icon="skip-previous" /><small>Previous</small></button>
+        <button type="button" :aria-pressed="playing" @click="playing = !playing"><b-icon :icon="playing ? 'pause' : 'play'" /><small>{{ playing ? 'Pause' : 'Play' }}</small></button>
+        <button type="button" :aria-label="`The retrograde of ${name} after this one`" @click="$emit('next')"><b-icon icon="skip-next" /><small>Next</small></button>
+      </span>
+      <span class="retro-loop-edge is-end">{{ backward ? 'Start date' : 'End date' }}: <strong><UtcTime :value="backward ? start : end" /></strong></span>
+    </div>
 
     <b-table class="retro-loop-events jd-table" :data="markers" narrowed striped @click="show">
       <b-table-column field="label" label="Event" v-slot="row"><span class="retro-loop-event-name" :class="`is-${row.row.key}`">{{ row.row.label }}</span></b-table-column>

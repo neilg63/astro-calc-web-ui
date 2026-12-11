@@ -216,35 +216,6 @@ function title(p: Placed): string {
 
 <template>
   <div ref="root" class="timeline-wheel fullscreen-view">
-    <div class="timeline-wheel-controls">
-      <b-button size="is-small" type="is-primary" :icon-left="playing ? 'pause' : 'play'" :disabled="steps < 2" @click="toggle">
-        {{ playing ? 'Pause' : position >= steps - 1 && steps > 1 ? 'Replay' : 'Play' }}
-      </b-button>
-      <b-field class="timeline-wheel-speed" label="Speed" label-position="on-border">
-        <b-select v-model="speed" size="is-small">
-          <option :value="0.25">¼×</option>
-          <option :value="0.5">½×</option>
-          <option :value="1">1×</option>
-          <option :value="2">2×</option>
-          <option :value="4">4×</option>
-        </b-select>
-      </b-field>
-      <b-tooltip v-if="reference !== null" label="Back to the reference time" position="is-bottom">
-        <b-button size="is-small" icon-left="target" aria-label="Back to the reference time" :disabled="position === reference" @click="toReference" />
-      </b-tooltip>
-      <input
-        class="timeline-wheel-slider"
-        type="range"
-        min="0"
-        :max="Math.max(steps - 1, 0)"
-        step="0.01"
-        :value="position"
-        aria-label="Position in the timeline"
-        @input="seek(Number(($event.target as HTMLInputElement).value))"
-      />
-      <span class="timeline-wheel-moment"><UtcTime v-if="jd !== null" :value="jd" /></span>
-      <FullscreenToggle :active="fullscreen.active.value" @toggle="fullscreen.toggle" />
-    </div>
 
     <svg class="timeline-wheel-chart" viewBox="0 0 680 600" role="img" aria-label="The bodies on the zodiac at the moment shown">
       <circle class="timeline-wheel-ring is-strong" :cx="CX" :cy="CY" :r="R_OUTER" />
@@ -275,6 +246,35 @@ function title(p: Placed): string {
         <circle class="timeline-wheel-dot" :cx="point(p.lng, R_ASPECTS).x" :cy="point(p.lng, R_ASPECTS).y" r="2.5" />
       </g>
     </svg>
+    <div class="timeline-wheel-controls">
+      <b-button size="is-small" type="is-primary" :icon-left="playing ? 'pause' : 'play'" :disabled="steps < 2" @click="toggle">
+        {{ playing ? 'Pause' : position >= steps - 1 && steps > 1 ? 'Replay' : 'Play' }}
+      </b-button>
+      <b-field class="timeline-wheel-speed" label="Speed" label-position="on-border">
+        <b-select v-model="speed" size="is-small">
+          <option :value="0.25">¼×</option>
+          <option :value="0.5">½×</option>
+          <option :value="1">1×</option>
+          <option :value="2">2×</option>
+          <option :value="4">4×</option>
+        </b-select>
+      </b-field>
+      <b-tooltip v-if="reference !== null" label="Back to the reference time" position="is-bottom">
+        <b-button size="is-small" icon-left="target" aria-label="Back to the reference time" :disabled="position === reference" @click="toReference" />
+      </b-tooltip>
+      <input
+        class="timeline-wheel-slider"
+        type="range"
+        min="0"
+        :max="Math.max(steps - 1, 0)"
+        step="0.01"
+        :value="position"
+        aria-label="Position in the timeline"
+        @input="seek(Number(($event.target as HTMLInputElement).value))"
+      />
+      <span class="timeline-wheel-moment"><UtcTime v-if="jd !== null" :value="jd" /></span>
+      <FullscreenToggle :active="fullscreen.active.value" @toggle="fullscreen.toggle" />
+    </div>
 
     <p class="timeline-wheel-legend">
       <span class="timeline-wheel-key is-soft">Trine / sextile (soft)</span>

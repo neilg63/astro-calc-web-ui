@@ -35,7 +35,8 @@
  *                   .result-panel-raw-toggle, .result-panel-raw,
  *                   .result-summary (one-line caption above a table),
  *                   .time-basis (UTC / local / Julian Day selector above results that show times),
- *                   .time-basis-note (says which, with the local offset; .is-local when local),
+ *                   .time-basis-note (says which, with the local offset and coordinates; .is-local when local, .has-place when the place's name is in its tooltip),
+ *                   .info-note (what a page or pane shows, as a tooltip: .info-note-button, the circled "i" floated right of the line below),
  *                   time.local-date-time (a local date-time in the locale's or the settings' form;
  *                   .is-both, .is-date or .is-time), .date-format-setting, .time-format-setting and
  *                   .date-format-sample (Settings: the two choices and a sample of their effect),
@@ -65,7 +66,7 @@
  *                   .houses-table (the cusps table on Houses: a row per system, a column per house,
  *                   cells at the points list's size; the Gauquelin row is tr.is-sectors, each of its cells holding three
  *                   .houses-table-sector.sector-<1 to 36>, one under another at 90% size; -system is the short label, -fallback marks a system shown as another, -note says which),
- *                   .points-table, .points-columns (current and historic points side by side),
+ *                   .points-table (.is-paired: two points to a row, full width), .points-columns (current and historic points side by side),
  *                   .points-list (chart points as a horizontal definition list above a positions table;
  *                   -title, -items, -item, with .is-sidasc on the sidereal ascendant),
  *                   .ayanamsha-list (the response's ayanamsha values, in the same layout),
@@ -96,9 +97,9 @@
  *                   .moon-cycle-handle);
  *                   .stations-panes (the two panes of Stations), .retro-loop-bodies (the buttons that choose the body drawn),
  *                   .retro-loop-title, .retro-loop-none (no retrograde to show),
- *                   .retro-loop (the Retrograde Loop animation: .retro-loop-controls with .retro-loop-speed, its value in
- *                   .retro-loop-speed-value, the .retro-loop-repeat checkbox, and .retro-loop-steps, the buttons to the retrograde before and after;
- *                   .stations-drawing (the body buttons and the drawing shared by the first three panes); .retro-loop-view, the drawing in force;
+ *                   .retro-loop (the Retrograde Loop animation: .retro-loop-head (.is-over the drawing, or above it on a narrow screen) with .retro-loop-moment, .retro-loop-speed and .retro-loop-options at the drawing's top right; under the line of the span .retro-loop-controls with a .retro-loop-edge date at each end and .retro-loop-transport, the buttons; the speed's value in
+ *                   .retro-loop-speed-value, the .retro-loop-repeat checkbox;
+ *                   .stations-drawing (the body buttons and the drawing shared by the first three panes; a .fullscreen-view, its button last in .retro-loop-controls); .retro-loop-view, the drawing in force;
  *                   .retro-phases (the Phases drawing: .retro-phases-area .is-pre/.is-retro/.is-post, .retro-phases-base, .retro-phases-name,
  *                   .retro-phases-arrow, .retro-phases-event with .retro-phases-what, .retro-phases-where and .retro-phases-date, .retro-phases-now);
  *                   .retro-orbits (the Orbits drawing: .retro-orbits-rim, .retro-orbits-guide, .retro-orbits-earth, .retro-orbits-sight
@@ -951,6 +952,39 @@
   font-weight: 600;
 }
 
+/* The place's name is in its tooltip. */
+#app .time-basis-note.has-place {
+  border-bottom: 1px dashed currentColor;
+  cursor: help;
+}
+
+/* What a page or pane shows: a circled "i" at the right of the line that follows it, the words in its tooltip. */
+#app .info-note {
+  float: right;
+  margin: 0 0 0.25em 0.75em;
+}
+
+#app .info-note-button {
+  display: flex;
+  padding: 0.15em;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--acw-text-muted);
+  cursor: help;
+}
+
+#app .info-note-button:hover,
+#app .info-note-button:focus-visible {
+  color: var(--acw-accent);
+}
+
+#app .info-note .tooltip-content {
+  width: 320px;
+  white-space: normal;
+  text-align: left;
+}
+
 #app .result-summary {
   font-size: 0.8em;
   color: var(--acw-text-muted);
@@ -997,6 +1031,8 @@
 /* ---- Solar System: the planets around the Sun ---- */
 
 #app .orbit-controls {
+  /* Under the drawing. */
+  margin-top: 0.5rem;
   display: flex;
   flex-flow: row wrap;
   align-items: center;
@@ -1457,6 +1493,20 @@
 /* Chart points: a compact table, or two of them (current and historic) side by side. */
 #app .points-table {
   max-width: 24rem;
+}
+
+/* Two points to a row, over the full width. */
+#app .points-table.is-paired {
+  flex: 1 1 100%;
+  max-width: none;
+}
+
+#app .points-table.is-paired table {
+  width: 100%;
+}
+
+#app .points-table.is-paired :is(th, td):nth-child(odd) {
+  width: 30%;
 }
 
 #app .points-table .points-table-title {
@@ -1941,6 +1991,8 @@
 }
 
 #app .timeline-wheel-controls {
+  /* Under the drawing. */
+  margin-top: 0.5rem;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -2565,6 +2617,8 @@ html.has-maximised-view {
 }
 
 #app .moon-cycle-controls {
+  /* Under the drawing. */
+  margin-top: 0.5rem;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -2762,13 +2816,149 @@ html.has-maximised-view {
   color: var(--acw-text-muted);
 }
 
+/* The rows over and under the line of the span: three parts each, the middle one centred on the line. */
+#app .retro-loop-head,
 #app .retro-loop-controls {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 0.25em 0.75em;
+  margin-top: 0.5rem;
+  font-size: 0.85em;
+  color: var(--acw-text-muted);
+}
+
+#app .retro-loop-controls {
+  align-items: center;
+  margin-top: 0.25rem;
+}
+
+#app .retro-loop-head > :last-child {
+  justify-self: end;
+}
+
+#app .retro-loop-controls > :last-child {
+  justify-self: end;
+}
+
+#app .retro-loop-controls > .retro-loop-edge {
+  align-self: center;
+}
+
+/* Laid over the drawing, each part where the labels leave it room. */
+#app .retro-loop-head.is-over {
+  display: block;
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  margin: 0;
+  pointer-events: none;
+}
+
+#app .retro-loop-head.is-over > * {
+  position: absolute;
+  box-sizing: border-box;
+  height: 32px;
+  padding: 0 6px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--acw-bg) 80%, transparent);
+  pointer-events: auto;
+}
+
+#app .retro-loop-head.is-over > .retro-loop-moment {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#app .retro-loop-head.is-over > .retro-loop-speed,
+#app .retro-loop-head.is-over > .retro-loop-options {
+  flex-wrap: nowrap;
+  justify-content: flex-end;
+}
+
+/* Above the drawing, on a narrow screen: side by side while they fit. */
+#app .retro-loop-head:not(.is-over) {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+
+#app .retro-loop-options {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.75em;
-  font-size: 0.85em;
+  gap: 0.6em;
+}
+
+#app .retro-loop-moment {
+  font-size: 1.35em;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--bulma-text-strong);
+  white-space: nowrap;
+}
+
+#app .retro-loop-edge {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+#app .retro-loop-edge strong {
+  font-weight: 500;
+  color: var(--bulma-text);
+}
+
+#app .retro-loop-transport {
+  display: flex;
+  gap: 0.6em;
+}
+
+#app .retro-loop-transport button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 4em;
+  padding: 0.15em 0.4em;
+  border: 1px solid var(--bulma-border);
+  border-radius: var(--bulma-radius);
+  background: var(--bulma-scheme-main-bis);
+  color: var(--bulma-text);
+  font: inherit;
+  line-height: 1.1;
+  cursor: pointer;
+}
+
+#app .retro-loop-transport button:hover,
+#app .retro-loop-transport button:focus-visible {
+  border-color: var(--acw-accent);
+}
+
+#app .retro-loop-transport small {
+  font-size: 0.8em;
   color: var(--acw-text-muted);
+}
+
+/* On a narrow screen the rows stack, the middle part first. */
+@media (max-width: 700px) {
+  #app .retro-loop-head,
+  #app .retro-loop-controls {
+    grid-template-columns: 1fr;
+    justify-items: center;
+  }
+
+  #app .retro-loop-head > :last-child {
+    justify-self: center;
+  }
+
+  #app .retro-loop-controls > :last-child {
+    justify-self: center;
+  }
+
+  #app .retro-loop-moment,
+  #app .retro-loop-transport {
+    order: -1;
+  }
 }
 
 #app .retro-loop-speed {
@@ -2791,10 +2981,18 @@ html.has-maximised-view {
   margin: 0;
 }
 
-#app .retro-loop-steps {
-  display: flex;
-  gap: 0.4em;
-  margin-left: auto;
+
+/* The full screen button closes the settings. */
+#app .retro-loop-options > .fullscreen-toggle {
+  margin-left: 0;
+}
+
+/* Over the whole screen the address of the query and its raw answer give way to the drawing. */
+#app .stations-drawing.fullscreen-view:fullscreen .result-panel-url,
+#app .stations-drawing.fullscreen-view.is-maximised .result-panel-url,
+#app .stations-drawing.fullscreen-view:fullscreen .result-panel-raw-toggle,
+#app .stations-drawing.fullscreen-view.is-maximised .result-panel-raw-toggle {
+  display: none;
 }
 
 #app .retro-loop-readout {
@@ -3266,6 +3464,8 @@ html.has-maximised-view {
 }
 
 #app .transit-paths-controls {
+  /* Under the drawing. */
+  margin-top: 0.5rem;
   display: flex;
   flex-wrap: wrap;
   align-items: center;

@@ -5,7 +5,7 @@ import { APPLIED_AYANAMSHA, appliedAyanamsha } from '../lib/zodiac'
 import { useReferenceStore } from '../stores/reference'
 import { TERRESTRIAL_VIEW, isTerrestrial } from '../lib/perspectives'
 
-const { choice, offset, offsetLabel, mode, note } = useTimeBasis()
+const { choice, offset, offsetLabel, mode, note, placeName } = useTimeBasis()
 
 const props = defineProps<{ loading: boolean; error: string | null; data: unknown; lastUrl?: string }>()
 
@@ -38,7 +38,8 @@ provide(
             <option value="jd">Julian Day</option>
           </b-select>
         </b-field>
-        <span class="time-basis-note" :class="`is-${mode}`">{{ note }}</span>
+        <b-tooltip v-if="placeName" :label="placeName" position="is-bottom"><span class="time-basis-note has-place" :class="`is-${mode}`" tabindex="0">{{ note }}</span></b-tooltip>
+        <span v-else class="time-basis-note" :class="`is-${mode}`">{{ note }}</span>
       </div>
       <div class="result-panel-body">
         <slot :data="data" />

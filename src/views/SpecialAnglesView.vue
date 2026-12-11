@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import InfoNote from '../components/InfoNote.vue'
 import ControlPanel from '../components/ControlPanel.vue'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -164,7 +165,7 @@ function submit() {
 
     <b-tabs v-model="activeTab" size="is-small" :animated="false" class="rise-sets-tabs special-angles-tabs">
       <b-tab-item :label="TABS[0].label" :icon="TABS[0].icon">
-        <p class="view-subtitle subtitle">Upagrahas, special lagnas and sphutas of a moment and place: sidereal points derived from the ascendant, the grahas and the sunrise-to-sunrise day.</p>
+        <InfoNote>Upagrahas, special lagnas and sphutas of a moment and place: sidereal points derived from the ascendant, the grahas and the sunrise-to-sunrise day.</InfoNote>
         <ResultPanel :data="data" :error="error" :loading="sphutasLoading" :last-url="lastUrl">
           <template #default="{ data: res }">
             <p class="result-summary">
@@ -221,7 +222,7 @@ function submit() {
       </b-tab-item>
 
       <b-tab-item :label="TABS[1].label" :icon="TABS[1].icon">
-        <p class="view-subtitle subtitle">The Greek lots of a moment and place: Fortune, Spirit and the lots built on them, each cast from the ascendant by the arc between two points, the other way round by night.</p>
+        <InfoNote>The Greek lots of a moment and place: Fortune, Spirit and the lots built on them, each cast from the ascendant by the arc between two points, the other way round by night.</InfoNote>
         <ResultPanel :data="lotsQuery.data.value" :error="lotsQuery.error.value" :loading="lotsQuery.loading.value" :last-url="lotsQuery.lastUrl.value">
           <template #default="{ data: res }">
             <p class="result-summary">

@@ -12,6 +12,13 @@ import type { JdDisplayMode } from './format'
 /** How many times are on screen that follow the shared choice; the selector shows when any are. */
 export const shownTimes = ref(0)
 
+/** A geographic coordinate for the note: whole degrees unpadded, minutes and seconds in two digits, then the hemisphere. */
+function placeDms(value: number, positive: string, negative: string): string {
+  const total = Math.round(Math.abs(value) * 3600)
+  const two = (n: number) => String(n).padStart(2, '0')
+  return `${Math.floor(total / 3600)}° ${two(Math.floor((total % 3600) / 60))}' ${two(total % 60)}" ${value < 0 ? negative : positive}`
+}
+
 export function useTimeBasis() {
   const prefs = usePreferencesStore()
   /** Seconds east of UTC stored with the location, or null when none is known. */
@@ -32,12 +39,14 @@ export function useTimeBasis() {
     },
   })
   const offsetLabel = computed(() => (offset.value === null ? '' : formatUtcOffset(offset.value)))
-  /** e.g. `Times are local: UTC +5h 30m (Mumbai, Maharashtra (IN))`. */
+  /** e.g. `Local time: UTC +5h 30m, 19° 04' 34" N, 72° 52' 39" E`; the place's name is `placeName`. */
   const note = computed(() => {
     if (mode.value === 'jd') return 'Times are Julian Days (UT)'
     if (mode.value === 'utc') return 'Times are UTC'
-    const place = currentPlace(prefs)
-    return `Times are local: ${offsetLabel.value}${place ? ` (${place.text})` : ''}`
+    const known = typeof prefs.lat === 'number' && typeof prefs.lng === 'number' && Number.isFinite(prefs.lat) && Number.isFinite(prefs.lng)
+    return `Local time: ${offsetLabel.value}${known ? `, ${placeDms(prefs.lat, 'N', 'S')}, ${placeDms(prefs.lng, 'E', 'W')}` : ''}`
   })
-  return { offset, mode, choice, offsetLabel, note }
+  /** The name of the place the local times are for, where one was chosen by name: e.g. `Mumbai, Maharashtra (IN)`. */
+  const placeName = computed(() => (mode.value === 'local' ? (currentPlace(prefs)?.text ?? '') : ''))
+  return { offset, mode, choice, offsetLabel, note, placeName }
 }

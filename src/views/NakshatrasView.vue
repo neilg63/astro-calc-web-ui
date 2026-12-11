@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import InfoNote from '../components/InfoNote.vue'
 import ControlPanel from '../components/ControlPanel.vue'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -218,7 +219,7 @@ function submit() {
 
     <b-tabs v-model="activeTab" size="is-small" :animated="false" class="rise-sets-tabs nakshatra-tabs">
       <b-tab-item :label="TABS[0].label" :icon="TABS[0].icon">
-        <p class="view-subtitle subtitle">The 27 lunar mansions: 13°20′ divisions of the sidereal zodiac, each of four padas. Every graha has one, with the time it entered and how long it stays; the Moon's at birth is the birth star.</p>
+        <InfoNote>The 27 lunar mansions: 13°20′ divisions of the sidereal zodiac, each of four padas. Every graha has one, with the time it entered and how long it stays; the Moon's at birth is the birth star.</InfoNote>
         <ResultPanel :data="momentQuery.data.value" :error="momentQuery.error.value" :loading="momentQuery.loading.value" :last-url="momentQuery.lastUrl.value">
           <template #default="{ data: res }">
             <p v-if="moon" class="nakshatra-moon mb-2">
@@ -257,9 +258,9 @@ function submit() {
       </b-tab-item>
 
       <b-tab-item :label="TABS[1].label" :icon="TABS[1].icon">
-        <p class="view-subtitle subtitle">
+        <InfoNote>
           Each body's passage through the 27 nakshatras: the moment it enters each one and how long it stays. A planet that turns retrograde steps back into the one before.
-        </p>
+        </InfoNote>
         <ResultPanel :data="timelineQuery.data.value" :error="timelineQuery.error.value" :loading="timelineQuery.loading.value" :last-url="timelineQuery.lastUrl.value">
           <template #default="{ data: res }">
             <p class="result-summary">

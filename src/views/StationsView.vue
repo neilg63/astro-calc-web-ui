@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import InfoNote from '../components/InfoNote.vue'
 import ControlPanel from '../components/ControlPanel.vue'
 import { usePerPage } from '../lib/paging'
 import RowsPerPage from '../components/RowsPerPage.vue'
@@ -19,6 +20,7 @@ import { useDateFormat } from '../lib/dateFormat'
 import type { Moment, MotionEvent, MotionSample, StationsForBody } from '../api/types'
 import GlyphText from '../components/GlyphText.vue'
 import RetrogradeLoop from '../components/RetrogradeLoop.vue'
+import { useFullscreen } from '../lib/fullscreen'
 
 const OUTER_PLANETS = ['me', 've', 'ma', 'ju', 'sa', 'ur', 'ne', 'pl']
 const YEAR_DAYS = 365.25
@@ -60,6 +62,9 @@ const activePane = computed({
 const pane = computed(() => TABS[activePane.value]!.key)
 /** Whether the pane is one of the drawings of a retrograde. */
 const drawn = computed(() => pane.value !== 'stations')
+/** The drawings can take the whole screen: the block that holds them does, so that it lasts from one retrograde to the next. */
+const drawing = ref<HTMLElement | null>(null)
+const fullscreen = useFullscreen(drawing)
 
 const reference = useReferenceStore()
 const moment = useMomentForm()
@@ -363,25 +368,25 @@ const perPage = usePerPage()
 
   <b-tabs v-model="activePane" size="is-small" :animated="false" class="rise-sets-tabs stations-panes">
   <b-tab-item :label="TABS[0].label" :icon="TABS[0].icon">
-    <p class="view-subtitle subtitle">
+    <InfoNote>
       One body's path across the sky through the retrograde at the moment, or the next one: from its fastest direct motion before to its fastest after, where the next one takes over.
       At the end the next retrograde plays, unless Repeat is ticked.
       Drag the line at the foot to move through the span.
-    </p>
+    </InfoNote>
   </b-tab-item>
   <b-tab-item :label="TABS[1].label" :icon="TABS[1].icon">
-    <p class="view-subtitle subtitle">
+    <InfoNote>
       The same retrograde along a line of time: the shadows and the retrograde rise over it, with the dates of the stations, of the meeting with the Sun and of each change of sign.
       The height of the hill stands for the phase alone.
-    </p>
+    </InfoNote>
   </b-tab-item>
   <b-tab-item :label="TABS[2].label" :icon="TABS[2].icon">
-    <p class="view-subtitle subtitle">
+    <InfoNote>
       The same retrograde seen from above the Sun: the Earth and the body on their orbits, and the line of sight from the one through the other, which swings back as the faster overtakes the slower.
-    </p>
+    </InfoNote>
   </b-tab-item>
   <b-tab-item :label="TABS[3].label" :icon="TABS[3].icon">
-  <p class="view-subtitle subtitle">Each body's retrograde and direct stations around a moment, with its speed at the start of the listing.</p>
+  <InfoNote>Each body's retrograde and direct stations around a moment, with its speed at the start of the listing.</InfoNote>
 
   <ResultPanel :data="data" :error="error" :loading="loading" :last-url="lastUrl">
     <template #default>
@@ -413,7 +418,7 @@ const perPage = usePerPage()
   </ResultPanel>
   </b-tab-item>
   </b-tabs>
-  <div v-if="drawn" class="stations-drawing">
+  <div v-if="drawn" ref="drawing" class="stations-drawing fullscreen-view">
     <div class="retro-loop-bodies buttons has-addons">
       <b-button v-for="key in loopBodies" :key="key" size="is-small" :type="key === loopBody ? 'is-primary' : undefined" @click="chooseLoopBody(key)">
         <GlyphText :text="withBodySymbol(key, bodyName(key))" />
@@ -424,7 +429,7 @@ const perPage = usePerPage()
         <p v-if="loopCycle" class="result-summary retro-loop-title">
           <GlyphText :text="withBodySymbol(loopBody, bodyName(loopBody))" /> retrograde from {{ date.date(loopCycle.start) }} to {{ date.date(loopCycle.end) }} (UTC)
         </p>
-        <RetrogradeLoop v-if="loopData" :body="loopBody" :name="bodyName(loopBody)" :bodies="loopSeries" :view="pane === 'phases' ? 'phases' : pane === 'orbits' ? 'orbits' : 'loop'" :active="drawn" v-model:repeat="loop.repeat" v-model:zoom="loop.zoom" @previous="stepLoop(-1)" @next="stepLoop(1)" />
+        <RetrogradeLoop v-if="loopData" :body="loopBody" :name="bodyName(loopBody)" :bodies="loopSeries" :view="pane === 'phases' ? 'phases' : pane === 'orbits' ? 'orbits' : 'loop'" :active="drawn" v-model:repeat="loop.repeat" v-model:zoom="loop.zoom" :fullscreen="fullscreen.active.value" @previous="stepLoop(-1)" @next="stepLoop(1)" @toggle-fullscreen="fullscreen.toggle" />
       </template>
     </ResultPanel>
     <p v-if="loopMissing && !loopLoading" class="retro-loop-none">No retrograde of {{ bodyName(loopBody) }} was found near this moment.</p>

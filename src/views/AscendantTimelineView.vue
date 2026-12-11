@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import InfoNote from '../components/InfoNote.vue'
 import ControlPanel from '../components/ControlPanel.vue'
 import { usePerPage } from '../lib/paging'
 import RowsPerPage from '../components/RowsPerPage.vue'
@@ -85,7 +86,7 @@ const perPage = usePerPage()
       <RunButton :loading="loading" @click="submit" />
     </ControlPanel>
 
-    <p class="view-subtitle subtitle">The ascendant at even steps around a moment, with the chart points of the moment itself.</p>
+    <InfoNote>The ascendant at even steps around a moment, with the chart points of the moment itself.</InfoNote>
 
     <ResultPanel :data="data" :error="error" :loading="loading" :last-url="lastUrl">
       <template #default="{ data: res }">
@@ -109,7 +110,7 @@ const perPage = usePerPage()
           </b-tab-item>
         </b-tabs>
         <div class="points-columns">
-          <PointsTable :points="(res as AscendantTimelineResult).points" title="Points at the top of the hour" />
+          <PointsTable :points="(res as AscendantTimelineResult).points" title="Points at the top of the hour" paired />
         </div>
       </template>
     </ResultPanel>

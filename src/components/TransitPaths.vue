@@ -374,16 +374,6 @@ function onKey(event: KeyboardEvent) {
 
 <template>
   <div v-if="ready" ref="root" class="transit-paths fullscreen-view">
-    <div class="transit-paths-controls">
-      <b-button size="is-small" :icon-left="playing ? 'pause' : 'play'" @click="playing = !playing">{{ playing ? 'Pause' : 'Play' }}</b-button>
-      <label class="transit-paths-speed">
-        Speed
-        <input v-model.number="speed" type="range" min="0.5" max="8" step="0.5" aria-label="Hours of the span played each second" />
-        <span class="transit-paths-speed-value">{{ speed }} h / s</span>
-      </label>
-      <span class="transit-paths-clock"><UtcTime :value="jd" /></span>
-      <FullscreenToggle :active="fullscreen.active.value" @toggle="fullscreen.toggle" />
-    </div>
 
     <div class="transit-paths-cards">
       <div v-for="state in states" :key="state.body.key" class="transit-paths-card" :style="{ '--body-colour': `rgb(${state.body.colour})` }">
@@ -483,6 +473,16 @@ function onKey(event: KeyboardEvent) {
           @keydown="onKey"
         />
       </svg>
+    </div>
+    <div class="transit-paths-controls">
+      <b-button size="is-small" :icon-left="playing ? 'pause' : 'play'" @click="playing = !playing">{{ playing ? 'Pause' : 'Play' }}</b-button>
+      <label class="transit-paths-speed">
+        Speed
+        <input v-model.number="speed" type="range" min="0.5" max="8" step="0.5" aria-label="Hours of the span played each second" />
+        <span class="transit-paths-speed-value">{{ speed }} h / s</span>
+      </label>
+      <span class="transit-paths-clock"><UtcTime :value="jd" /></span>
+      <FullscreenToggle :active="fullscreen.active.value" @toggle="fullscreen.toggle" />
     </div>
     <p class="transit-paths-note">
       Lane shading: rise → mc → set → ic phases (coloured above the horizon, grey below) · clock times are {{ zone }} · drag to scrub

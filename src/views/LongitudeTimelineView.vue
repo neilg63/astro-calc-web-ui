@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import InfoNote from '../components/InfoNote.vue'
 import ControlPanel from '../components/ControlPanel.vue'
 import { ayanamshaApplies, useAyanamshaKey } from '../lib/queryForms'
 import { withBodySymbol } from '../lib/bodies'
@@ -133,7 +134,7 @@ function submit() {
       <RunButton :loading="loading" @click="submit" />
     </ControlPanel>
 
-    <p class="view-subtitle subtitle">Ecliptic longitudes over time: the bodies moving round the zodiac wheel, and side by side in a table. A retrograde longitude is marked ℞.</p>
+    <InfoNote>Ecliptic longitudes over time: the bodies moving round the zodiac wheel, and side by side in a table. A retrograde longitude is marked ℞.</InfoNote>
 
     <ResultPanel :data="data" :error="error" :loading="loading" :last-url="lastUrl">
       <template #default="{ data: res }">

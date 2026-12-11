@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import InfoNote from '../components/InfoNote.vue'
 import ControlPanel from '../components/ControlPanel.vue'
 import { usePerPage } from '../lib/paging'
 import RowsPerPage from '../components/RowsPerPage.vue'
@@ -124,7 +125,7 @@ const perPage = usePerPage()
     <RunButton :loading="loading" @click="submit" />
   </ControlPanel>
 
-  <p class="view-subtitle subtitle">A series of positions over time, sampled a set number of times a day over a span of days or years.</p>
+  <InfoNote>A series of positions over time, sampled a set number of times a day over a span of days or years.</InfoNote>
 
   <ResultPanel :data="data" :error="error" :loading="loading" :last-url="lastUrl">
     <template #default>
