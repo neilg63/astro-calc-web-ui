@@ -51,6 +51,19 @@ export async function lookupPlaces(q: string, signal?: AbortSignal, max = 12): P
   return Array.isArray(res.data) ? res.data : []
 }
 
+/** The part of the `/geotz` response the app uses. There is no `place` far from any, as at sea. */
+interface LocalityInfo {
+  place?: { name: string; region?: string; cc?: string; zone_name: string }
+}
+
+/** The locality nearest to a pair of coordinates, named as `/lookup` names places; null when there is none near. */
+export async function nearestLocality(lat: number, lng: number): Promise<{ text: string; zone: string } | null> {
+  const { place } = (await client.get<LocalityInfo>('/geotz', { params: { loc: `${lat},${lng}` } })).data
+  if (!place?.name || !place.zone_name) return null
+  const name = [place.name, place.region].filter(Boolean).join(', ')
+  return { text: place.cc ? `${name} (${place.cc})` : name, zone: place.zone_name }
+}
+
 const zoneCache = new Map<string, Promise<ZoneInfo>>()
 const ZONE_CACHE_LIMIT = 200
 

@@ -5,7 +5,7 @@ import { usePerPage } from '../lib/paging'
 import RowsPerPage from '../components/RowsPerPage.vue'
 import { withBodySymbol } from '../lib/bodies'
 import RunButton from '../components/RunButton.vue'
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useEndpoint } from '../api/useEndpoint'
 import { useMomentForm } from '../lib/queryForms'
@@ -67,6 +67,7 @@ const drawing = ref<HTMLElement | null>(null)
 const fullscreen = useFullscreen(drawing)
 
 const reference = useReferenceStore()
+onMounted(() => reference.loadAll())
 const moment = useMomentForm()
 const bodies = reactive({ keys: [...OUTER_PLANETS] })
 
@@ -389,11 +390,11 @@ const perPage = usePerPage()
   <InfoNote>Each body's retrograde and direct stations around a moment, with its speed at the start of the listing.</InfoNote>
 
   <ResultPanel :data="data" :error="error" :loading="loading" :last-url="lastUrl">
+    <template #summary>
+      Stations from <UtcTime :value="(data as StationsResult).date" />
+      <template v-if="(data as StationsResult).end"> to <UtcTime :value="(data as StationsResult).end!" /></template>
+    </template>
     <template #default>
-      <p class="result-summary">
-        Stations from <UtcTime :value="(data as StationsResult).date" />
-        <template v-if="(data as StationsResult).end"> to <UtcTime :value="(data as StationsResult).end!" /></template>
-      </p>
       <b-tabs v-model="activeTab" size="is-small" :animated="false" class="rise-sets-tabs">
         <b-tab-item v-for="body in (data as StationsResult).bodies" :key="body.key" :label="withBodySymbol(body.key, bodyName(body.key))"><template #header><span><GlyphText :text="withBodySymbol(body.key, bodyName(body.key))" /></span></template>
           <p class="result-summary">
@@ -425,10 +426,10 @@ const perPage = usePerPage()
       </b-button>
     </div>
     <ResultPanel :data="loopMissing ? null : loopData" :error="loopError" :loading="loopLoading" :last-url="loopQuery.lastUrl.value">
+      <template v-if="loopCycle" #summary>
+        <GlyphText :text="withBodySymbol(loopBody, bodyName(loopBody))" /> retrograde from {{ date.date(loopCycle.start) }} to {{ date.date(loopCycle.end) }} (UTC)
+      </template>
       <template #default>
-        <p v-if="loopCycle" class="result-summary retro-loop-title">
-          <GlyphText :text="withBodySymbol(loopBody, bodyName(loopBody))" /> retrograde from {{ date.date(loopCycle.start) }} to {{ date.date(loopCycle.end) }} (UTC)
-        </p>
         <RetrogradeLoop v-if="loopData" :body="loopBody" :name="bodyName(loopBody)" :bodies="loopSeries" :view="pane === 'phases' ? 'phases' : pane === 'orbits' ? 'orbits' : 'loop'" :active="drawn" v-model:repeat="loop.repeat" v-model:zoom="loop.zoom" :fullscreen="fullscreen.active.value" @previous="stepLoop(-1)" @next="stepLoop(1)" @toggle-fullscreen="fullscreen.toggle" />
       </template>
     </ResultPanel>

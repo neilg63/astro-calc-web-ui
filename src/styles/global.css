@@ -22,10 +22,11 @@
  *                   (a .view-form that is the first thing on its page tucks its top corners behind the navbar),
  *                   .control-panel (the form box as a component; .is-minimised shows only
  *                   .control-panel-summary: .control-panel-moment, .control-panel-pipe, .control-panel-place with
- *                   .control-panel-place-name, or .control-panel-hidden), .control-panel-toggle (its corner button) and .control-panel-toggle-mark (the triangle in it),
+ *                   .control-panel-place-name, a .control-panel-place-button that opens the form at its place box, or .control-panel-hidden), .control-panel-toggle (its corner button) and .control-panel-toggle-mark (the triangle in it),
  *                   .view-title, .view-subtitle, .view-form, .run-button (the Calculate button;
  *                   .is-stale once the form has changed since the results on show were fetched),
- *                   .run-button-note (the line above it saying so)
+ *                   .run-button-note (the line above it saying so, or that something is missing),
+ *                   .activity-toast (the corner toast: .is-busy while the API calculates, else a passing notice)
  *   Home            .home-tile-grid, .home-tile, .home-tile-icon,
  *                   .home-tile-label, .home-tile-blurb, .home-info-box
  *   Settings        .settings-overlay (the modal the cogwheel opens), .settings-overlay-card, .settings-panel,
@@ -34,8 +35,9 @@
  *                   .result-panel-url, .result-panel-body,
  *                   .result-panel-raw-toggle, .result-panel-raw,
  *                   .result-summary (one-line caption above a table),
- *                   .time-basis (UTC / local / Julian Day selector above results that show times),
- *                   .time-basis-note (says which, with the local offset and coordinates; .is-local when local, .has-place when the place's name is in its tooltip),
+ *                   .time-basis (UTC / local / Julian Day selector above results that show times, followed by a .result-summary that holds for all of them),
+ *                   .time-basis-note (says which, with the local offset; .is-local when local, .has-place when the place is in its tooltip),
+ *                   .aspect-name (an aspect by name, in tables and the orb editor, with its angle in the tooltip),
  *                   .info-note (what a page or pane shows, as a tooltip: .info-note-button, the circled "i" floated right of the line below),
  *                   time.local-date-time (a local date-time in the locale's or the settings' form;
  *                   .is-both, .is-date or .is-time), .date-format-setting, .time-format-setting and
@@ -96,7 +98,7 @@
  *                   .moon-cycle-horizon, .moon-cycle-compass, .moon-cycle-trail, .moon-cycle-line (.is-played),
  *                   .moon-cycle-handle);
  *                   .stations-panes (the two panes of Stations), .retro-loop-bodies (the buttons that choose the body drawn),
- *                   .retro-loop-title, .retro-loop-none (no retrograde to show),
+ *                   .retro-loop-none (no retrograde to show),
  *                   .retro-loop (the Retrograde Loop animation: .retro-loop-head (.is-over the drawing, or above it on a narrow screen) with .retro-loop-moment, .retro-loop-speed and .retro-loop-options at the drawing's top right; under the line of the span .retro-loop-controls with a .retro-loop-edge date at each end and .retro-loop-transport, the buttons; the speed's value in
  *                   .retro-loop-speed-value, the .retro-loop-repeat checkbox;
  *                   .stations-drawing (the body buttons and the drawing shared by the first three panes; a .fullscreen-view, its button last in .retro-loop-controls); .retro-loop-view, the drawing in force;
@@ -179,12 +181,18 @@
  *                   styled by :fullscreen while it does, or .is-maximised where it can only fill the window;
  *                   html.has-maximised-view stops the page behind from scrolling), .fullscreen-toggle (the button that switches it);
  *                   .timeline-wheel (Planet Timeline's Wheel tab: the zodiac with the bodies moving round it),
+ *                   .timeline-wheel-corner (at the content's left edge, on wider screens, and in full screen only while the controls below are out of view: .timeline-wheel-corner-play, a second play button, and .timeline-wheel-corner-moment, the time shown),
  *                   .timeline-wheel-controls (play button, .timeline-wheel-speed, .timeline-wheel-slider and
  *                   .timeline-wheel-moment, the time shown), .timeline-wheel-chart (the drawing: .timeline-wheel-ring
  *                   circles and ticks, .is-strong for the main ones; .timeline-wheel-sign; each body is
  *                   g.timeline-wheel-body.body-<key>, .is-retrograde when moving backwards, holding
- *                   .timeline-wheel-mark, -glyph, -degree and -dot; .timeline-wheel-aspect.is-soft or .is-hard),
+ *                   .timeline-wheel-mark, -glyph, -degree and -dot, in the planet's --body-colour; .timeline-wheel-aspect.is-soft or .is-hard),
  *                   .timeline-wheel-legend (.timeline-wheel-key.is-soft / .is-hard);
+ *                   .aspects-tabs (Aspects: the Wheel tab, then the Table tab), .aspect-wheel (the Wheel tab: one chart's bodies round
+ *                   a wide disc of aspect lines; it shares the timeline wheel's -ring, -mark and -dot and its legend),
+ *                   .aspect-wheel-head, .aspect-wheel-chart (1 unit = 1 px; .aspect-wheel-sign; .aspect-wheel-body holding
+ *                   -glyph and -degree; .aspect-wheel-aspect.is-soft, .is-hard, .is-conjunction or .is-minor holding -line and -hit, or the -lead to a label that stands off its line;
+ *                   .aspect-wheel-label; .is-dim for all but what is pointed at), .aspect-wheel-hidden (how many labels had no room);
  *                   .ascendant-timeline-tabs (Ascendant Timeline: the Dial tab, then the Table tab),
  *                   .ascendant-dial (the Dial tab: a 24-hour face with the signs rising round it; it shares the wheel's
  *                   .timeline-wheel-controls), .ascendant-dial-chart (the drawing: .ascendant-dial-wedge.is-even or
@@ -203,6 +211,7 @@
  *                   Stations rows also carry the event type (tr.is-retro-start …), italic at a retrograde's start and end
  *   Form components .moment-fields, .moment-mode (the Now / Date-time / Julian Day selector), .moment-now (the present time beside "Now", a button that switches to Date-time; .moment-now-time, .moment-now-zone), .location-fields, .location-latitude, .location-longitude (6em boxes),
  *                   .location-altitude, .view-fields,
+ *                   .use-location (the button beside it that asks the browser for the visitor's own location),
  *                   .place-search (place-name search; -name and -zone in its suggestions),
  *                   .local-time-field (the UTC date-time as clock time at the chosen place),
  *                   .utc-offset-field (its offset from UTC as ±hh:mm; .is-manual when typed by hand),
@@ -283,6 +292,39 @@
   --acw-button: #2f3438;
   --acw-button-hover: #454b50;
   --acw-button-text: #fff;
+}
+
+/*
+ * The colours of the Sun, the Moon and the planets, on the zodiac wheels and in the Solar
+ * System. Each has a contrast of at least 3:1 with the page, so the light set is deeper;
+ * Pluto is white on the dark page and black on the light one.
+ */
+:root {
+  --planet-su: #ffe23d;
+  --planet-mo: #d9c9a3;
+  --planet-me: #b4bac2;
+  --planet-ve: #ff85bd;
+  --planet-ea: #45bf63;
+  --planet-ma: #ff5348;
+  --planet-ju: #b07cf2;
+  --planet-sa: #ff9b30;
+  --planet-ur: #6fcdf8;
+  --planet-ne: #5b78ff;
+  --planet-pl: #fff;
+}
+
+:root[data-theme='light'] {
+  --planet-su: #a38600;
+  --planet-mo: #4f6475;
+  --planet-me: #858b92;
+  --planet-ve: #dd4a94;
+  --planet-ea: #23883f;
+  --planet-ma: #d3291f;
+  --planet-ju: #7f3fc6;
+  --planet-sa: #c96400;
+  --planet-ur: #1b8cc4;
+  --planet-ne: #1d3dbd;
+  --planet-pl: #000;
 }
 
 /* Native controls (date pickers, scrollbars) follow the scheme. */
@@ -867,6 +909,45 @@
   color: var(--acw-accent-2);
 }
 
+/* Over everything, a drawing on the whole screen included, and never in the way of a click. */
+#app .activity-toast {
+  position: fixed;
+  inset: auto 1rem 1rem auto;
+  z-index: 300;
+  display: none;
+  align-items: center;
+  gap: 0.5em;
+  margin: 0;
+  padding: 0.4em 0.9em;
+  border: 1px solid var(--acw-panel-border);
+  border-radius: 2em;
+  background: var(--acw-surface);
+  color: var(--bulma-text);
+  font-size: 0.8rem;
+  pointer-events: none;
+}
+
+#app .activity-toast.is-shown {
+  display: flex;
+}
+
+#app .activity-toast .mdi {
+  color: var(--acw-accent);
+  animation: activity-toast-turn 1s linear infinite;
+}
+
+@keyframes activity-toast-turn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #app .activity-toast .mdi {
+    animation: none;
+  }
+}
+
 #app .horizontal-form {
   display: flex;
   flex-flow: row wrap;
@@ -934,8 +1015,9 @@
 
 #app .time-basis {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 0.75em;
+  gap: 0.25em 0.75em;
   margin-bottom: 0.75em;
 }
 
@@ -952,7 +1034,7 @@
   font-weight: 600;
 }
 
-/* The place's name is in its tooltip. */
+/* The place, by its coordinates and name, is in its tooltip. */
 #app .time-basis-note.has-place {
   border-bottom: 1px dashed currentColor;
   cursor: help;
@@ -989,6 +1071,12 @@
   font-size: 0.8em;
   color: var(--acw-text-muted);
   margin-bottom: 0.5em;
+}
+
+/* It wraps beside the selector, and goes below only where there is little room left. */
+#app .time-basis > .result-summary {
+  flex: 1 1 16rem;
+  margin: 0;
 }
 
 /* Stations: the event nearest the moment. */
@@ -1080,16 +1168,16 @@
 }
 
 /* Each planet's colour; the guide, track, dot and symbol all take it. */
-#app .orbit-body-me { --orbit-colour: #9aa0a6; }
-#app .orbit-body-ve { --orbit-colour: #d9a441; }
-#app .orbit-body-ea { --orbit-colour: #3b8de0; }
-#app .orbit-body-ma { --orbit-colour: #d9573b; }
-#app .orbit-body-ju { --orbit-colour: #c98a5a; }
-#app .orbit-body-sa { --orbit-colour: #b39b3f; }
-#app .orbit-body-ur { --orbit-colour: #2fa9b6; }
-#app .orbit-body-ne { --orbit-colour: #5a6fe0; }
-#app .orbit-body-pl { --orbit-colour: #a06bc4; }
-#app .orbit-body-su { --orbit-colour: #c98a0c; }
+#app .orbit-body-me { --orbit-colour: var(--planet-me); }
+#app .orbit-body-ve { --orbit-colour: var(--planet-ve); }
+#app .orbit-body-ea { --orbit-colour: var(--planet-ea); }
+#app .orbit-body-ma { --orbit-colour: var(--planet-ma); }
+#app .orbit-body-ju { --orbit-colour: var(--planet-ju); }
+#app .orbit-body-sa { --orbit-colour: var(--planet-sa); }
+#app .orbit-body-ur { --orbit-colour: var(--planet-ur); }
+#app .orbit-body-ne { --orbit-colour: var(--planet-ne); }
+#app .orbit-body-pl { --orbit-colour: var(--planet-pl); }
+#app .orbit-body-su { --orbit-colour: var(--planet-su); }
 
 /* A line of sight from the Earth to a body, under the symbols. */
 #app .orbit-sight {
@@ -1138,7 +1226,7 @@
 }
 
 #app .orbit-moon {
-  fill: var(--acw-text-muted);
+  fill: var(--planet-mo);
   font-size: 11px;
   stroke-width: 2px;
 }
@@ -1158,7 +1246,7 @@
 }
 
 #app .orbit-sun {
-  fill: #f2b01e;
+  fill: var(--planet-su);
   font-size: 24px;
 }
 
@@ -1348,6 +1436,21 @@
 }
 
 /* ---- Location: place-name search ---- */
+
+#app .control-panel-place-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+/* Level with the boxes either side, below their on-border labels, and close to the search box it belongs to. */
+#app .use-location {
+  align-self: flex-start;
+  margin: 15px 0 0 -12px;
+}
 
 #app .place-search {
   width: 17rem;
@@ -1986,8 +2089,68 @@
 #app .timeline-wheel {
   --wheel-soft: #3b8fe0;
   --wheel-hard: #e5484d;
+  /* As wide as the page's content, for the play button at its left edge. */
+  position: relative;
+}
+
+#app .timeline-wheel > :is(.timeline-wheel-chart, .timeline-wheel-controls, .timeline-wheel-legend) {
   max-width: 44rem;
-  margin: 0 auto;
+  margin-inline: auto;
+}
+
+#app .timeline-wheel:is(:fullscreen, .is-maximised) > :is(.timeline-wheel-chart, .timeline-wheel-controls, .timeline-wheel-legend) {
+  max-width: none;
+}
+
+#app .timeline-wheel:is(:fullscreen, .is-maximised) > .timeline-wheel-controls {
+  margin-inline: 0;
+}
+
+/*
+ * A second play button and the time shown, at the left edge of the content, level with the top
+ * of the drawing. They take no room of their own; on wider screens only.
+ */
+#app .timeline-wheel-corner {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+#app .timeline-wheel-corner-play {
+  margin: 0;
+  width: 2.5rem;
+  height: 2.5rem;
+  padding: 0;
+}
+
+#app .timeline-wheel-corner-play .icon,
+#app .timeline-wheel-corner-play .mdi::before {
+  margin: 0;
+  width: 32px;
+  height: 32px;
+  font-size: 32px;
+  line-height: 32px;
+}
+
+#app .timeline-wheel-corner-moment {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+#app .timeline-wheel.fullscreen-view:fullscreen .timeline-wheel-corner,
+#app .timeline-wheel.fullscreen-view.is-maximised .timeline-wheel-corner {
+  top: 1rem;
+  left: 1.25rem;
+}
+
+@media (max-width: 768px) {
+  #app .timeline-wheel .timeline-wheel-corner {
+    display: none;
+  }
 }
 
 #app .timeline-wheel-controls {
@@ -2043,23 +2206,47 @@
   font-size: 18px;
 }
 
-#app .timeline-wheel-glyph {
-  font-size: 19px;
+/* The colours come from the palette at the top; the nodes and other points keep the text's colour. */
+.body-su { --body-colour: var(--planet-su); }
+.body-mo { --body-colour: var(--planet-mo); }
+.body-me { --body-colour: var(--planet-me); }
+.body-ve { --body-colour: var(--planet-ve); }
+.body-ea { --body-colour: var(--planet-ea); }
+.body-ma { --body-colour: var(--planet-ma); }
+.body-ju { --body-colour: var(--planet-ju); }
+.body-sa { --body-colour: var(--planet-sa); }
+.body-ur { --body-colour: var(--planet-ur); }
+.body-ne { --body-colour: var(--planet-ne); }
+.body-pl { --body-colour: var(--planet-pl); }
+
+/* The halo hides what a symbol slides over, so that the one on top stays legible. */
+#app .timeline-wheel-chart .timeline-wheel-glyph,
+#app .aspect-wheel-chart .aspect-wheel-glyph {
+  font-size: 14px;
+  fill: var(--body-colour, currentColor);
+  stroke: var(--bulma-body-background-color);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+  paint-order: stroke;
 }
 
 #app .timeline-wheel-degree {
   font-size: 12px;
   fill-opacity: 0.7;
+  stroke: var(--bulma-body-background-color);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+  paint-order: stroke;
 }
 
 #app .timeline-wheel-mark {
-  stroke: currentColor;
+  stroke: var(--body-colour, currentColor);
   stroke-width: 1.2;
 }
 
 #app .timeline-wheel-dot {
-  fill: currentColor;
-  fill-opacity: 0.6;
+  fill: var(--body-colour, currentColor);
+  fill-opacity: 0.8;
 }
 
 #app .timeline-wheel-body.is-retrograde .timeline-wheel-glyph,
@@ -2100,6 +2287,122 @@
 
 #app .timeline-wheel-key.is-hard::before {
   border-top: 2px dashed var(--wheel-hard);
+}
+
+/* ---- Aspect wheel: the Wheel tab of Aspects ---- */
+
+#app .aspect-wheel {
+  --wheel-soft: #3b8fe0;
+  --wheel-hard: #e5484d;
+  --wheel-conjunction: var(--acw-accent);
+  --wheel-minor: #d9a441;
+  position: relative;
+}
+
+:root[data-theme='light'] #app .aspect-wheel {
+  --wheel-minor: #a87408;
+}
+
+/* In the corner beside the circle, so that it takes no height. */
+#app .aspect-wheel-head {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 1;
+}
+
+#app .aspect-wheel.fullscreen-view:fullscreen .aspect-wheel-head,
+#app .aspect-wheel.fullscreen-view.is-maximised .aspect-wheel-head {
+  top: 1rem;
+  right: 1.25rem;
+}
+
+#app .aspect-wheel-chart {
+  display: block;
+  max-width: 100%;
+  margin: 0 auto;
+  color: var(--bulma-text);
+}
+
+#app .aspect-wheel-chart text {
+  fill: currentColor;
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+
+#app .aspect-wheel-sign {
+  font-size: 14px;
+}
+
+#app .aspect-wheel-degree {
+  font-size: 10px;
+  fill-opacity: 0.7;
+}
+
+#app .aspect-wheel-aspect.is-soft {
+  --aspect-colour: var(--wheel-soft);
+}
+
+#app .aspect-wheel-aspect.is-hard {
+  --aspect-colour: var(--wheel-hard);
+  stroke-dasharray: 5 3;
+}
+
+#app .aspect-wheel-aspect.is-conjunction {
+  --aspect-colour: var(--wheel-conjunction);
+}
+
+#app .aspect-wheel-aspect.is-minor {
+  --aspect-colour: var(--wheel-minor);
+  stroke-dasharray: 1.5 3;
+}
+
+#app .aspect-wheel-line {
+  stroke: var(--aspect-colour);
+}
+
+/* From a line too short for its label to the label. */
+#app .aspect-wheel-lead {
+  stroke-width: 0.8;
+  stroke-opacity: 0.7;
+  pointer-events: none;
+}
+
+/* A wider, unseen line to point at. */
+#app .aspect-wheel-hit {
+  stroke: transparent;
+  stroke-width: 9;
+  stroke-dasharray: none;
+}
+
+#app .aspect-wheel-label {
+  pointer-events: none;
+}
+
+#app .aspect-wheel-label rect {
+  fill: var(--bulma-body-background-color);
+  fill-opacity: 0.88;
+}
+
+#app .aspect-wheel-chart .is-dim {
+  opacity: 0.15;
+}
+
+#app .aspect-wheel-chart .aspect-wheel-body.is-dim {
+  opacity: 0.4;
+}
+
+#app .aspect-wheel .timeline-wheel-legend {
+  gap: 0.25rem 2rem;
+  margin-top: 0.5rem;
+}
+
+#app .aspect-wheel .timeline-wheel-key.is-conjunction::before {
+  border-top: 2px solid var(--wheel-conjunction);
+}
+
+#app .aspect-wheel .timeline-wheel-key.is-minor::before {
+  border-top: 2px dotted var(--wheel-minor);
 }
 
 /* ---- Ascendant Timeline dial: a 24-hour face with a wedge for each sign's time rising ---- */

@@ -5,7 +5,7 @@ import { APPLIED_AYANAMSHA, appliedAyanamsha } from '../lib/zodiac'
 import { useReferenceStore } from '../stores/reference'
 import { TERRESTRIAL_VIEW, isTerrestrial } from '../lib/perspectives'
 
-const { choice, offset, offsetLabel, mode, note, placeName } = useTimeBasis()
+const { choice, offset, offsetLabel, mode, note, placeNote } = useTimeBasis()
 
 const props = defineProps<{ loading: boolean; error: string | null; data: unknown; lastUrl?: string }>()
 
@@ -30,16 +30,20 @@ provide(
       <b-loading :is-full-page="false" active />
     </div>
     <template v-else-if="data">
-      <div v-if="shownTimes > 0" class="time-basis">
-        <b-field label="Show times as" label-position="on-border">
-          <b-select v-model="choice" size="is-small">
-            <option value="utc">UTC</option>
-            <option value="local" :disabled="offset === null">{{ offset === null ? 'Local time (choose a place)' : `Local time, ${offsetLabel}` }}</option>
-            <option value="jd">Julian Day</option>
-          </b-select>
-        </b-field>
-        <b-tooltip v-if="placeName" :label="placeName" position="is-bottom"><span class="time-basis-note has-place" :class="`is-${mode}`" tabindex="0">{{ note }}</span></b-tooltip>
-        <span v-else class="time-basis-note" :class="`is-${mode}`">{{ note }}</span>
+      <div v-if="shownTimes > 0 || $slots.summary" class="time-basis">
+        <template v-if="shownTimes > 0">
+          <b-field label="Show times as" label-position="on-border">
+            <b-select v-model="choice" size="is-small">
+              <option value="utc">UTC</option>
+              <option value="local" :disabled="offset === null">{{ offset === null ? 'Local time (choose a place)' : `Local time, ${offsetLabel}` }}</option>
+              <option value="jd">Julian Day</option>
+            </b-select>
+          </b-field>
+          <b-tooltip v-if="placeNote" :label="placeNote" position="is-bottom"><span class="time-basis-note has-place" :class="`is-${mode}`" tabindex="0">{{ note }}</span></b-tooltip>
+          <span v-else class="time-basis-note" :class="`is-${mode}`">{{ note }}</span>
+        </template>
+        <!-- What the data is, where that holds for everything below. -->
+        <p v-if="$slots.summary" class="result-summary"><slot name="summary" :data="data" /></p>
       </div>
       <div class="result-panel-body">
         <slot :data="data" />

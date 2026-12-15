@@ -1,6 +1,7 @@
 import { ref } from 'vue'
 import { cleanParams, createApiClient, extractErrorMessage } from './client'
 import { usePreferencesStore } from '../stores/preferences'
+import { countCalculation } from '../lib/activity'
 
 export interface RunOptions {
   /** Overrides the path given to `useEndpoint`, for views that switch between endpoints. */
@@ -20,9 +21,26 @@ export interface RunOptions {
  * - `kept`: the same. Moving between the tabs of a page.
  * - `preload`: show the kept answer; failing that, ask again if this very query was answered
  *   earlier in the browser tab's session, as after a reload of the page; otherwise do
- *   nothing. A page opening.
+ *   nothing. A page opening, with automatic recalculation off.
+ * - `auto`: as `fresh`, but a query with something missing (see `NEEDED`) is not sent. A
+ *   page that calculates by itself.
  */
-export type RunMode = 'fresh' | 'kept' | 'preload'
+export type RunMode = 'fresh' | 'kept' | 'preload' | 'auto'
+
+/** Endpoints that only list what the API has: nothing is calculated for them. */
+const LISTS = ['/', '/bodies', '/stars']
+
+/** Parameters that are either not given (undefined) or must have a value: an empty one was left blank in the form. */
+const NEEDED = ['dt', 'jd', 'loc', 'bodies', 'hsys', 'h_dt', 'h_jd', 'h_loc']
+
+function isIncomplete(params: Record<string, unknown>): boolean {
+  return NEEDED.some((name) => {
+    const value = params[name]
+    if (value === undefined) return false
+    if (typeof value === 'number') return !Number.isFinite(value)
+    return value === null || value === '' || (Array.isArray(value) && value.length === 0)
+  })
+}
 
 /** The mode of the queries sent while `withRunMode` runs its function. */
 let runMode: RunMode = 'fresh'
@@ -110,6 +128,7 @@ export function useEndpoint<T = unknown>(path: string) {
     const target = options.path ?? path
     const url = `${prefs.apiBase}${target}?${new URLSearchParams(query).toString()}`
     const mode = runMode
+    if (mode === 'auto' && isIncomplete(params)) return
     const key = keyOf(prefs.apiBase, target, query, options.body)
     // A page that opens asks again only for a GET it showed before.
     const keepable = options.body === undefined
@@ -139,6 +158,8 @@ export function useEndpoint<T = unknown>(path: string) {
     const signal = request.signal
     loading.value = true
     error.value = null
+    const calculates = !LISTS.includes(target)
+    if (calculates) countCalculation(1)
     try {
       const res =
         options.body === undefined
@@ -159,6 +180,7 @@ export function useEndpoint<T = unknown>(path: string) {
       error.value = extractErrorMessage(err)
       data.value = null
     } finally {
+      if (calculates) countCalculation(-1)
       if (pending === request) {
         pending = undefined
         loading.value = false

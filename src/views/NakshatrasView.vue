@@ -221,13 +221,13 @@ function submit() {
       <b-tab-item :label="TABS[0].label" :icon="TABS[0].icon">
         <InfoNote>The 27 lunar mansions: 13°20′ divisions of the sidereal zodiac, each of four padas. Every graha has one, with the time it entered and how long it stays; the Moon's at birth is the birth star.</InfoNote>
         <ResultPanel :data="momentQuery.data.value" :error="momentQuery.error.value" :loading="momentQuery.loading.value" :last-url="momentQuery.lastUrl.value">
+          <template #summary="{ data: res }">
+            geocentric · sidereal ({{ ayanamshaLabel((res as NakshatraResult).ayanamsha.name) }}, {{ round((res as NakshatraResult).ayanamsha.value, 4) }}°)
+          </template>
           <template #default="{ data: res }">
             <p v-if="moon" class="nakshatra-moon mb-2">
               Moon in <strong>{{ moon.name }}</strong>, pada {{ moon.pada }} · lord <BodyKey :value="moon.lord" named />
               <template v-if="moon.start_jd != null && moon.end_jd != null"> · entered <UtcTime :value="moon.start_jd" /> for {{ formatJdSpan(moon.start_jd, moon.end_jd) }}</template>
-            </p>
-            <p class="result-summary">
-              geocentric · sidereal ({{ ayanamshaLabel((res as NakshatraResult).ayanamsha.name) }}, {{ round((res as NakshatraResult).ayanamsha.value, 4) }}°)
             </p>
             <b-table class="nakshatras-table" :data="rows" :row-class="rowClass" striped narrowed>
               <b-table-column field="key" label="Body" v-slot="props"><BodyKey :value="props.row.key" /></b-table-column>
@@ -262,10 +262,10 @@ function submit() {
           Each body's passage through the 27 nakshatras: the moment it enters each one and how long it stays. A planet that turns retrograde steps back into the one before.
         </InfoNote>
         <ResultPanel :data="timelineQuery.data.value" :error="timelineQuery.error.value" :loading="timelineQuery.loading.value" :last-url="timelineQuery.lastUrl.value">
-          <template #default="{ data: res }">
-            <p class="result-summary">
-              geocentric · sidereal ({{ ayanamshaLabel((res as NakshatraTimelineResult).ayanamsha.name) }}, {{ round((res as NakshatraTimelineResult).ayanamsha.value, 4) }}°)
-            </p>
+          <template #summary="{ data: res }">
+            geocentric · sidereal ({{ ayanamshaLabel((res as NakshatraTimelineResult).ayanamsha.name) }}, {{ round((res as NakshatraTimelineResult).ayanamsha.value, 4) }}°)
+          </template>
+          <template #default>
             <b-tabs v-model="bodyTab" size="is-small" :animated="false" class="rise-sets-tabs nakshatra-timeline-tabs">
               <b-tab-item v-for="body in bodyTabs" :key="body.key" :label="withBodySymbol(body.key, bodyName(body.key))"><template #header><span><GlyphText :text="withBodySymbol(body.key, bodyName(body.key))" /></span></template>
                 <b-table class="jd-table nakshatra-timeline-table" :data="body.rows" :row-class="stepRowClass" striped narrowed hoverable :paginated="body.rows.length > perPage" :per-page="perPage">

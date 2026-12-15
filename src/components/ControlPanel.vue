@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, provide, ref } from 'vue'
+import { computed, nextTick, provide, ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import { currentPlace, usePreferencesStore } from '../stores/preferences'
 import { useDateFormat } from '../lib/dateFormat'
@@ -49,16 +49,24 @@ const placeName = computed(() => currentPlace(prefs)?.text.split(',')[0]?.trim()
 const latText = computed(() => formatLatitudeDms(prefs.lat))
 const lngText = computed(() => formatLongitudeDms(prefs.lng))
 const placeNote = computed(() => `${currentPlace(prefs)?.text ?? 'Location'}: ${prefs.lat}°, ${prefs.lng}°`)
+
+const root = ref<HTMLElement | null>(null)
+/** From the summary straight to changing the place: the form opens with its place box entered. */
+async function changePlace() {
+  minimised.value = false
+  await nextTick()
+  root.value?.querySelector<HTMLInputElement>('.location-fields .place-search input')?.focus()
+}
 </script>
 
 <template>
-  <div class="view-form box horizontal-form control-panel" :class="{ 'is-minimised': minimised }">
+  <div ref="root" class="view-form box horizontal-form control-panel" :class="{ 'is-minimised': minimised }">
     <slot />
     <p v-if="minimised" class="control-panel-summary">
       <b-tooltip v-if="moments > 0" class="control-panel-moment" :label="momentNote" :active="!!momentNote" position="is-bottom" dashed>{{ momentText }}</b-tooltip>
       <span v-if="moments > 0 && locations > 0 && hasPlace" class="control-panel-pipe" aria-hidden="true">|</span>
-      <b-tooltip v-if="locations > 0 && hasPlace" class="control-panel-place" :label="placeNote" position="is-bottom" dashed>
-        <span v-if="placeName" class="control-panel-place-name">{{ placeName }}</span> {{ latText }} / {{ lngText }}
+      <b-tooltip v-if="locations > 0 && hasPlace" class="control-panel-place" :label="`${placeNote} (click to change)`" position="is-bottom" dashed>
+        <button type="button" class="control-panel-place-button" @click="changePlace"><span v-if="placeName" class="control-panel-place-name">{{ placeName }}</span> {{ latText }} / {{ lngText }}</button>
       </b-tooltip>
       <span v-if="moments === 0 && !(locations > 0 && hasPlace)" class="control-panel-hidden">Options hidden</span>
     </p>

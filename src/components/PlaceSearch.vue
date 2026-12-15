@@ -38,10 +38,10 @@ const searchError = ref('')
 let timer: ReturnType<typeof setTimeout> | undefined
 let lookupAbort: AbortController | undefined
 
-// The box follows the place: it empties when the coordinates are edited by hand.
-watch(current, (place) => {
+// The box follows the place: it empties when the coordinates are edited by hand or the place is taken away.
+watch(current, (place, before) => {
   if (place) typed.value = place.text
-  else if (props.target.place && typed.value === props.target.place.text) typed.value = ''
+  else if (before && typed.value === before.text) typed.value = ''
 })
 
 function onTyping(value: string | number | undefined) {
@@ -83,6 +83,35 @@ function choose(match: PlaceMatch | null | undefined) {
   target.tzOffset = null
   target.tzManual = false
   matches.value = []
+}
+
+// ---- Replacing the place ----
+
+/** Whether the box has only just been entered: its text is then selected, so that typing replaces it. */
+let entered = false
+
+function onFocus(event: FocusEvent) {
+  if (!(event.target instanceof HTMLInputElement)) return
+  entered = true
+  event.target.select()
+}
+
+/** A click puts the caret in the text, after the focus came: the text is selected again, the first time only. */
+function onClick(event: MouseEvent) {
+  const box = event.target
+  if (entered && box instanceof HTMLInputElement && box.selectionStart === box.selectionEnd) box.select()
+  entered = false
+}
+
+/** Leaving without a choice puts the place's name back. The wait lets a click on a suggestion through first. */
+const LEAVING_MS = 250
+let leaving: ReturnType<typeof setTimeout> | undefined
+function onLeave(event: FocusEvent) {
+  const field = event.currentTarget as HTMLElement
+  clearTimeout(leaving)
+  leaving = setTimeout(() => {
+    if (current.value && !field.contains(document.activeElement)) typed.value = current.value.text
+  }, LEAVING_MS)
 }
 
 // ---- Time zone of the chosen place at the moment ----
@@ -137,13 +166,14 @@ const zoneLine = computed(() => {
 
 onBeforeUnmount(() => {
   clearTimeout(timer)
+  clearTimeout(leaving)
   lookupAbort?.abort()
   zoneAbort?.abort()
 })
 </script>
 
 <template>
-  <b-field class="place-search" label="Place" label-position="on-border" :message="searchError || zoneLine" :type="searchError ? 'is-danger' : undefined">
+  <b-field class="place-search" @focusin="onFocus" @click="onClick" @focusout="onLeave" label="Place" label-position="on-border" :message="searchError || zoneLine" :type="searchError ? 'is-danger' : undefined">
     <b-autocomplete
       v-model="typed"
       :data="matches"

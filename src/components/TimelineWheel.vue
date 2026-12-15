@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { bodySymbol } from '../lib/bodies'
 import { bodyGlyphClass, signGlyphClass } from '../lib/glyphs'
 import { ZODIAC_SIGNS, formatFullDms, formatSignDms } from '../lib/degrees'
 import UtcTime from './UtcTime.vue'
 import FullscreenToggle from './FullscreenToggle.vue'
 import { useFullscreen } from '../lib/fullscreen'
+import { wheelPoint } from '../lib/wheel'
 
 /**
  * A zodiac wheel that plays a timeline: the bodies move round the ecliptic as the series
@@ -23,25 +24,40 @@ const props = defineProps<{
   terrestrial?: boolean
   /** The reference time, as a Julian Day: where the wheel opens, and where its Reference button returns. */
   moment?: number | null
+  /** Plays each new series by itself, once; false while the wheel is out of sight, to wait until it is seen. */
+  autoplay?: boolean
 }>()
 
 const root = ref<HTMLElement | null>(null)
 const fullscreen = useFullscreen(root)
 
-// The reference drawing's proportions: a 680 × 600 canvas with the wheel centred on it.
+/** Whether the controls under the wheel are wholly in view: in full screen the ones in the corner are then not needed. */
+const controls = ref<HTMLElement | null>(null)
+const controlsInView = ref(false)
+let observer: IntersectionObserver | null = null
+onMounted(() => {
+  observer = new IntersectionObserver((entries) => (controlsInView.value = entries[entries.length - 1]!.intersectionRatio >= 0.99), { threshold: [0, 0.99] })
+  observer.observe(controls.value!)
+})
+onBeforeUnmount(() => observer?.disconnect())
+
+// The reference drawing's proportions: a 680 × 600 canvas with the wheel centred on it, of which the empty top and bottom are cut off.
 const CX = 340
 const CY = 300
 const R_OUTER = 250
 const R_SIGNS = 214
-const R_GLYPH = 180
-const R_DEGREE = 152
-const R_INNER = 130
-const R_ASPECTS = 104
+/** Two tracks, with a ring between them: the planets and points outside, the Sun and the Moon inside. */
+const R_PLANETS = { glyph: 194, degree: 170 }
+const R_DIVIDER = 152
+const R_LIGHTS = { glyph: 140, degree: 118 }
+const R_ASPECTS = 98
+
+function track(key: string) {
+  return key === 'su' || key === 'mo' ? R_LIGHTS : R_PLANETS
+}
 
 /** Seconds a whole series takes to play at normal speed. */
 const PLAY_SECONDS = 24
-/** Degrees kept between neighbouring glyphs so that they do not overprint. */
-const MIN_GAP = 9
 
 const SOFT = [
   { angle: 60, orb: 4 },
@@ -54,8 +70,7 @@ const HARD = [
 
 /** Where a longitude falls at a radius: 0° on the left, increasing anticlockwise. */
 function point(lng: number, r: number): { x: number; y: number } {
-  const a = ((180 + lng) * Math.PI) / 180
-  return { x: CX + r * Math.cos(a), y: CY - r * Math.sin(a) }
+  return wheelPoint(lng, r, CX, CY)
 }
 
 /** `b − a` the short way round, −180 to 180. */
@@ -98,6 +113,9 @@ function toggle() {
   frame = requestAnimationFrame(tick)
 }
 
+const playIcon = computed(() => (playing.value ? 'pause' : 'play'))
+const playLabel = computed(() => (playing.value ? 'Pause' : position.value >= steps.value - 1 && steps.value > 1 ? 'Replay' : 'Play'))
+
 /** Dragging the slider takes over from the animation. */
 function seek(value: number) {
   pause()
@@ -120,47 +138,53 @@ function toReference() {
 }
 
 // A new result opens at the reference time, or at its first moment without one.
-watch(() => props.bodies, toReference, { immediate: true })
+let unplayed = false
+watch(
+  () => props.bodies,
+  () => {
+    toReference()
+    unplayed = true
+  },
+  { immediate: true },
+)
+// It then plays, where that is asked for. The motion is slow and the pause button is in view.
+watch(
+  () => [props.bodies, props.autoplay],
+  () => {
+    if (!props.autoplay || !unplayed) return
+    unplayed = false
+    if (!playing.value) toggle()
+  },
+  { immediate: true },
+)
 onBeforeUnmount(pause)
 
 interface Placed {
   key: string
   lng: number
   retrograde: boolean
-  /** Where the glyph is drawn: its longitude, moved aside where others crowd it. */
-  shown: number
 }
+
+/**
+ * The bodies in the order they are drawn, the slowest over the whole series first: each stays
+ * at its own longitude, and where two meet the faster slides over the slower.
+ */
+const drawn = computed(() => {
+  const pace = (b: (typeof props.bodies)[number]) => b.items.reduce((sum, item) => sum + Math.abs(item.lng_speed), 0) / Math.max(b.items.length, 1)
+  return props.bodies.map((body) => ({ body, pace: pace(body) })).sort((p, q) => p.pace - q.pace).map(({ body }) => body)
+})
 
 /** Every body at the present position, between samples by the short way round. */
 const placed = computed<Placed[]>(() => {
   const i = Math.min(Math.floor(position.value), Math.max(steps.value - 2, 0))
   const f = position.value - i
   const list: Placed[] = []
-  for (const body of props.bodies) {
+  for (const body of drawn.value) {
     const a = body.items[i]
     if (!a) continue
     const b = body.items[i + 1] ?? a
     const lng = (((a.lng + arc(a.lng, b.lng) * f) % 360) + 360) % 360
-    list.push({ key: body.key, lng, retrograde: (f < 0.5 ? a : b).lng_speed < 0, shown: lng })
-  }
-  // Neighbours closer than the gap are pushed apart, a little at a time.
-  const order = [...list].sort((p, q) => p.lng - q.lng)
-  if (order.length > 1 && order.length * MIN_GAP < 360) {
-    for (let pass = 0; pass < 40; pass++) {
-      let moved = false
-      for (let k = 0; k < order.length; k++) {
-        const p = order[k]!
-        const q = order[(k + 1) % order.length]!
-        const gap = (((q.shown - p.shown) % 360) + 360) % 360
-        if (gap < MIN_GAP) {
-          const push = (MIN_GAP - gap) / 2
-          p.shown -= push
-          q.shown += push
-          moved = true
-        }
-      }
-      if (!moved) break
-    }
+    list.push({ key: body.key, lng, retrograde: (f < 0.5 ? a : b).lng_speed < 0 })
   }
   return list
 })
@@ -216,11 +240,15 @@ function title(p: Placed): string {
 
 <template>
   <div ref="root" class="timeline-wheel fullscreen-view">
-
-    <svg class="timeline-wheel-chart" viewBox="0 0 680 600" role="img" aria-label="The bodies on the zodiac at the moment shown">
+    <!-- The controls under the wheel can be out of sight. -->
+    <div v-if="!(fullscreen.active.value && controlsInView)" class="timeline-wheel-corner">
+      <b-button class="timeline-wheel-corner-play" type="is-primary" :icon-left="playIcon" :aria-label="playLabel" :title="playLabel" :disabled="steps < 2" @click="toggle" />
+      <span v-if="jd !== null" class="timeline-wheel-corner-moment"><UtcTime :value="jd" /></span>
+    </div>
+    <svg class="timeline-wheel-chart" viewBox="0 42 680 516" role="img" aria-label="The bodies on the zodiac at the moment shown">
       <circle class="timeline-wheel-ring is-strong" :cx="CX" :cy="CY" :r="R_OUTER" />
       <circle class="timeline-wheel-ring is-strong" :cx="CX" :cy="CY" :r="R_SIGNS" />
-      <circle class="timeline-wheel-ring" :cx="CX" :cy="CY" :r="R_INNER" />
+      <circle class="timeline-wheel-ring" :cx="CX" :cy="CY" :r="R_DIVIDER" />
       <circle class="timeline-wheel-ring is-strong" :cx="CX" :cy="CY" :r="R_ASPECTS" />
 
       <g class="timeline-wheel-signs">
@@ -240,15 +268,15 @@ function title(p: Placed): string {
 
       <g v-for="p in placed" :key="p.key" class="timeline-wheel-body" :class="[`body-${p.key}`, { 'is-retrograde': p.retrograde }]">
         <title>{{ title(p) }}</title>
-        <line class="timeline-wheel-mark" :x1="point(p.lng, R_SIGNS).x" :y1="point(p.lng, R_SIGNS).y" :x2="point(p.lng, R_SIGNS - 10).x" :y2="point(p.lng, R_SIGNS - 10).y" />
-        <text class="timeline-wheel-glyph" :x="point(p.shown, R_GLYPH).x" :y="point(p.shown, R_GLYPH).y"><tspan v-if="bodySymbol(p.key)" :class="bodyGlyphClass(p.key)">{{ bodySymbol(p.key) }}</tspan><template v-else>{{ p.key }}</template></text>
-        <text class="timeline-wheel-degree" :x="point(p.shown, R_DEGREE).x" :y="point(p.shown, R_DEGREE).y">{{ degreeLabel(p.lng) }}{{ p.retrograde ? '℞' : '' }}</text>
+        <line class="timeline-wheel-mark" :x1="point(p.lng, R_SIGNS).x" :y1="point(p.lng, R_SIGNS).y" :x2="point(p.lng, R_SIGNS - 7).x" :y2="point(p.lng, R_SIGNS - 7).y" />
+        <text class="timeline-wheel-glyph" :x="point(p.lng, track(p.key).glyph).x" :y="point(p.lng, track(p.key).glyph).y"><tspan v-if="bodySymbol(p.key)" :class="bodyGlyphClass(p.key)">{{ bodySymbol(p.key) }}</tspan><template v-else>{{ p.key }}</template></text>
+        <text class="timeline-wheel-degree" :x="point(p.lng, track(p.key).degree).x" :y="point(p.lng, track(p.key).degree).y">{{ degreeLabel(p.lng) }}{{ p.retrograde ? '℞' : '' }}</text>
         <circle class="timeline-wheel-dot" :cx="point(p.lng, R_ASPECTS).x" :cy="point(p.lng, R_ASPECTS).y" r="2.5" />
       </g>
     </svg>
-    <div class="timeline-wheel-controls">
-      <b-button size="is-small" type="is-primary" :icon-left="playing ? 'pause' : 'play'" :disabled="steps < 2" @click="toggle">
-        {{ playing ? 'Pause' : position >= steps - 1 && steps > 1 ? 'Replay' : 'Play' }}
+    <div ref="controls" class="timeline-wheel-controls">
+      <b-button size="is-small" type="is-primary" :icon-left="playIcon" :disabled="steps < 2" @click="toggle">
+        {{ playLabel }}
       </b-button>
       <b-field class="timeline-wheel-speed" label="Speed" label-position="on-border">
         <b-select v-model="speed" size="is-small">

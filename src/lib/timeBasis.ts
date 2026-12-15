@@ -39,14 +39,23 @@ export function useTimeBasis() {
     },
   })
   const offsetLabel = computed(() => (offset.value === null ? '' : formatUtcOffset(offset.value)))
-  /** e.g. `Local time: UTC +5h 30m, 19° 04' 34" N, 72° 52' 39" E`; the place's name is `placeName`. */
+  /** e.g. `Local time: UTC +5h 30m`; where that is, is in `placeNote`. */
   const note = computed(() => {
     if (mode.value === 'jd') return 'Times are Julian Days (UT)'
     if (mode.value === 'utc') return 'Times are UTC'
-    const known = typeof prefs.lat === 'number' && typeof prefs.lng === 'number' && Number.isFinite(prefs.lat) && Number.isFinite(prefs.lng)
-    return `Local time: ${offsetLabel.value}${known ? `, ${placeDms(prefs.lat, 'N', 'S')}, ${placeDms(prefs.lng, 'E', 'W')}` : ''}`
+    return `Local time: ${offsetLabel.value}`
   })
-  /** The name of the place the local times are for, where one was chosen by name: e.g. `Mumbai, Maharashtra (IN)`. */
-  const placeName = computed(() => (mode.value === 'local' ? (currentPlace(prefs)?.text ?? '') : ''))
-  return { offset, mode, choice, offsetLabel, note, placeName }
+  /**
+   * Where the local times are for: the coordinates, then the place's name where it has one,
+   * e.g. `19° 04' 34" N, 72° 52' 39" E (Mumbai, Maharashtra (IN))`. Empty when times are not local.
+   */
+  const placeNote = computed(() => {
+    if (mode.value !== 'local') return ''
+    const name = currentPlace(prefs)?.text ?? ''
+    const known = typeof prefs.lat === 'number' && typeof prefs.lng === 'number' && Number.isFinite(prefs.lat) && Number.isFinite(prefs.lng)
+    if (!known) return name
+    const at = `${placeDms(prefs.lat, 'N', 'S')}, ${placeDms(prefs.lng, 'E', 'W')}`
+    return name ? `${at} (${name})` : at
+  })
+  return { offset, mode, choice, offsetLabel, note, placeNote }
 }

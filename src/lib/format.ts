@@ -26,6 +26,13 @@ export function round(value: number | null | undefined, places = 4): string {
   return value.toFixed(places)
 }
 
+/** `round` with a plus before a positive number: `+1.744`, `-0.240`. One that rounds to nothing has no sign. */
+export function roundSigned(value: number | null | undefined, places = 4): string {
+  const text = round(value, places)
+  if (Number(text) === 0) return round(0, places)
+  return Number(text) > 0 ? `+${text}` : text
+}
+
 /**
  * A fraction on the API's 0.0 to 1.0 scale as a percentage: `0.1305` is `13.05%`. `—` when
  * there is none.

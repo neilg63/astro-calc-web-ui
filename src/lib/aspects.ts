@@ -1,3 +1,6 @@
+import { formatFullDms } from './degrees'
+import { turn } from './retrogradeSamples'
+
 export interface AspectRow {
   key: string
   /** The aspect's angle in degrees: the value the API takes. */
@@ -49,9 +52,25 @@ export function aspectByAngle(angle: number): AspectRow | undefined {
   return aspects.find((a) => Math.abs(a.deg - angle) < 1e-6)
 }
 
-/** `quincunx (150°)`; a fractional angle keeps two decimals: `septile (51.43°)`. */
-export function aspectLabel(angle: number): string {
-  const degrees = `${Number(angle.toFixed(2))}°`
-  const named = aspectByAngle(angle)
-  return named ? `${named.key} (${degrees})` : degrees
+/**
+ * `±120°`, the two ways round the circle; 0° and 180° are the same both ways, so have no sign.
+ * An angle that is not a whole number of degrees, as the septiles are, is given as `±51° 25' 43"`.
+ */
+export function aspectDegrees(angle: number): string {
+  const whole = Math.round(angle)
+  const degrees = Math.abs(angle - whole) < 1e-6 ? `${whole}°` : formatFullDms(angle)
+  return angle % 180 === 0 ? degrees : `±${degrees}`
+}
+
+/** `trine`; an angle with no name is given in degrees. */
+export function aspectName(angle: number): string {
+  return aspectByAngle(angle)?.key ?? aspectDegrees(angle)
+}
+
+/**
+ * How far two longitudes are from an exact aspect: negative when they are closer together than
+ * its angle. Worked out here, as older versions of the API give `divergence` without a sign.
+ */
+export function divergenceBetween(lngA: number, lngB: number, aspect: number): number {
+  return Math.abs(turn(lngB - lngA)) - aspect
 }

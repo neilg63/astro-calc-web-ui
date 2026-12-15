@@ -128,9 +128,9 @@ const perPage = usePerPage()
   <InfoNote>A series of positions over time, sampled a set number of times a day over a span of days or years.</InfoNote>
 
   <ResultPanel :data="data" :error="error" :loading="loading" :last-url="lastUrl">
+    <template v-if="refTime !== null" #summary>Reference time <UtcTime :value="refTime" /> · samples from the top of that hour (UTC)</template>
     <template #default>
       <AyanamshaList :ayanamshas="(data as TimelineResult).ayanamshas" />
-      <p v-if="refTime !== null" class="result-summary">Reference time <UtcTime :value="refTime" /> · samples from the top of that hour (UTC)</p>
       <b-tabs v-model="activeTab" size="is-small" :animated="false" class="rise-sets-tabs">
         <!-- The wheel shows ecliptic longitudes, so it is offered only for those. -->
         <b-tab-item v-if="cols.ecliptic" label="Wheel" icon="chart-donut">

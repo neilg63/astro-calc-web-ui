@@ -1,12 +1,17 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
+import ActivityToast from './components/ActivityToast.vue'
 import SettingsPanel from './components/SettingsPanel.vue'
 import { ALL_LINKS } from './lib/navLinks'
 import { useTheme } from './lib/theme'
+import { useGeolocation } from './lib/geolocation'
 
 const navOpen = ref(false)
 const { theme, toggle: toggleTheme } = useTheme()
+
+// The app starts from the visitor's own location, if they let the browser give it.
+onMounted(useGeolocation().locateOnStart)
 
 /** The settings overlay is open while the address ends in `#settings`, so that it can be linked to. */
 const route = useRoute()
@@ -62,4 +67,5 @@ const settingsOpen = computed({
   <main class="app-main container is-fluid py-4">
     <RouterView :key="$route.path" />
   </main>
+  <ActivityToast />
 </template>

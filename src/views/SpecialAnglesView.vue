@@ -167,11 +167,11 @@ function submit() {
       <b-tab-item :label="TABS[0].label" :icon="TABS[0].icon">
         <InfoNote>Upagrahas, special lagnas and sphutas of a moment and place: sidereal points derived from the ascendant, the grahas and the sunrise-to-sunrise day.</InfoNote>
         <ResultPanel :data="data" :error="error" :loading="sphutasLoading" :last-url="lastUrl">
+          <template #summary="{ data: res }">
+            {{ (res as SphutasResult).ps === 'topo' ? 'topocentric' : 'geocentric' }} ·
+            sidereal ({{ ayanamshaLabel((res as SphutasResult).ayanamsha.name) }}, {{ round((res as SphutasResult).ayanamsha.value, 4) }}°)
+          </template>
           <template #default="{ data: res }">
-            <p class="result-summary">
-              {{ (res as SphutasResult).ps === 'topo' ? 'topocentric' : 'geocentric' }} ·
-              sidereal ({{ ayanamshaLabel((res as SphutasResult).ayanamsha.name) }}, {{ round((res as SphutasResult).ayanamsha.value, 4) }}°)
-            </p>
             <p class="sphutas-day mb-2">
               <strong>{{ WEEKDAYS[(res as SphutasResult).day.weekday] }}</strong>,
               {{ (res as SphutasResult).day.is_day_time ? 'daytime' : 'night-time' }} ·
@@ -224,12 +224,12 @@ function submit() {
       <b-tab-item :label="TABS[1].label" :icon="TABS[1].icon">
         <InfoNote>The Greek lots of a moment and place: Fortune, Spirit and the lots built on them, each cast from the ascendant by the arc between two points, the other way round by night.</InfoNote>
         <ResultPanel :data="lotsQuery.data.value" :error="lotsQuery.error.value" :loading="lotsQuery.loading.value" :last-url="lotsQuery.lastUrl.value">
+          <template #summary="{ data: res }">
+            {{ (res as LotsResult).ps }} · {{ lotsZodiac ? `sidereal (${lotsZodiac}, ${round((res as LotsResult).ayanamsha?.value ?? 0, 4)}°)` : 'tropical' }} ·
+            {{ (res as LotsResult).is_day_time ? 'daytime' : 'night-time' }} · ascendant
+            <DegreeValue :value="(res as LotsResult).ascendant" :ayanamsha="lotsZodiac" />
+          </template>
           <template #default="{ data: res }">
-            <p class="result-summary">
-              {{ (res as LotsResult).ps }} · {{ lotsZodiac ? `sidereal (${lotsZodiac}, ${round((res as LotsResult).ayanamsha?.value ?? 0, 4)}°)` : 'tropical' }} ·
-              {{ (res as LotsResult).is_day_time ? 'daytime' : 'night-time' }} · ascendant
-              <DegreeValue :value="(res as LotsResult).ascendant" :ayanamsha="lotsZodiac" />
-            </p>
             <div class="sphutas-tables">
               <b-table class="sphutas-table lots-table" :data="(res as LotsResult).lots" :row-class="lotRowClass" striped narrowed>
                 <b-table-column field="name" label="Lot" v-slot="props"><span :title="props.row.key">{{ props.row.name }}</span></b-table-column>

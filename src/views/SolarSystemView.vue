@@ -375,9 +375,8 @@ const perPage = usePerPage()
     </InfoNote>
 
     <ResultPanel :data="data" :error="error" :loading="loading" :last-url="lastUrl">
+      <template #summary>heliocentric and geocentric · tropical · {{ count }} days</template>
       <template #default>
-        <p class="result-summary">heliocentric and geocentric · tropical · {{ count }} days</p>
-
         <b-tabs v-model="activeTab" size="is-small" :animated="false" class="rise-sets-tabs solar-system-tabs">
           <b-tab-item label="Orbits" icon="orbit">
             <div ref="orbitView" class="orbit-view fullscreen-view">

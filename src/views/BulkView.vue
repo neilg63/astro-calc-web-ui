@@ -16,12 +16,14 @@ import { usePreferencesStore, type AspectDef } from '../stores/preferences'
 import MomentFields from '../components/MomentFields.vue'
 import BodySelect from '../components/BodySelect.vue'
 import AyanamshaSelect from '../components/AyanamshaSelect.vue'
+import AspectName from '../components/AspectName.vue'
+import { divergenceBetween } from '../lib/aspects'
 import AspectOrbsEditor from '../components/AspectOrbsEditor.vue'
 import UtcTime from '../components/UtcTime.vue'
 import RecordTime from '../components/RecordTime.vue'
 import ResultPanel from '../components/ResultPanel.vue'
 import DegreeValue from '../components/DegreeValue.vue'
-import { round } from '../lib/format'
+import { round, roundSigned } from '../lib/format'
 import { bodyKeys, chartsItems, chartsSheet, copyText, download, downloadCsv, toJsonLines, toTsv, type ChartListing } from '../lib/exportData'
 import type { AspectTarget, BulkChart, BulkError, BulkLabel, BulkMatch, SheetSummary } from '../api/types'
 
@@ -248,7 +250,7 @@ const perPage = usePerPage()
         <b-input size="is-small" type="textarea" rows="7" v-model="form.body" spellcheck="false" />
       </b-field>
       <SheetSource v-else ref="sheet" class="bulk-sheet" :kind="form.kind" />
-      <RunButton no-preload :loading="loading" @click="submit" />
+      <RunButton manual :loading="loading" @click="submit" />
     </ControlPanel>
 
     <p class="view-subtitle subtitle">Charts and aspect searches over many records (POST), from JSON or a spreadsheet. Record dates are UTC unless an offset is given.</p>
@@ -256,21 +258,21 @@ const perPage = usePerPage()
     <b-notification v-if="parseError.message" type="is-danger" :closable="false">{{ parseError.message }}</b-notification>
 
     <ResultPanel :data="data" :error="error" :loading="loading" :last-url="lastUrl">
+      <template #summary="{ data: res }">
+        POST · {{ (res as BulkResult).ps }} · {{ (res as BulkResult).sidereal ? `sidereal (${ayanamshaLabel(reference.ayanamshaName((res as BulkResult).sidereal!))})` : 'tropical' }} ·
+        {{ (res as BulkResult).count }} {{ (res as BulkResult).charts ? 'charts' : 'matches' }}
+        <template v-if="(res as BulkResult).sheet">
+          · {{ (res as BulkResult).sheet!.file }}: {{ (res as BulkResult).sheet!.used }} of {{ (res as BulkResult).sheet!.rows }} rows used<template
+            v-if="(res as BulkResult).sheet!.blank"
+            >, {{ (res as BulkResult).sheet!.blank }} blank</template
+          >
+        </template>
+        <template v-if="(res as BulkResult).progressed">
+          · progressed to <UtcTime :value="(res as BulkResult).progressed!.date" mode="utc" /> UTC (A {{ (res as BulkResult).progressed!.a }}, B
+          {{ (res as BulkResult).progressed!.b }})
+        </template>
+      </template>
       <template #default="{ data: res }">
-        <p class="result-summary">
-          POST · {{ (res as BulkResult).ps }} · {{ (res as BulkResult).sidereal ? `sidereal (${ayanamshaLabel(reference.ayanamshaName((res as BulkResult).sidereal!))})` : 'tropical' }} ·
-          {{ (res as BulkResult).count }} {{ (res as BulkResult).charts ? 'charts' : 'matches' }}
-          <template v-if="(res as BulkResult).sheet">
-            · {{ (res as BulkResult).sheet!.file }}: {{ (res as BulkResult).sheet!.used }} of {{ (res as BulkResult).sheet!.rows }} rows used<template
-              v-if="(res as BulkResult).sheet!.blank"
-              >, {{ (res as BulkResult).sheet!.blank }} blank</template
-            >
-          </template>
-          <template v-if="(res as BulkResult).progressed">
-            · progressed to <UtcTime :value="(res as BulkResult).progressed!.date" mode="utc" /> UTC (A {{ (res as BulkResult).progressed!.a }}, B
-            {{ (res as BulkResult).progressed!.b }})
-          </template>
-        </p>
 
         <div v-if="(res as BulkResult).charts?.length" class="bulk-export">
           <b-field class="bulk-export-listing">
@@ -338,9 +340,9 @@ const perPage = usePerPage()
           <b-table-column field="ref_b" label="Record B" v-slot="props">{{ props.row.ref_b }}</b-table-column>
           <b-table-column field="b" label="Body B" v-slot="props"><BodyKey :value="props.row.b" /></b-table-column>
           <b-table-column field="lng_b" label="Longitude B" v-slot="props"><DegreeValue :value="props.row.lng_b" /></b-table-column>
-          <b-table-column field="aspect" label="Aspect" numeric v-slot="props">{{ round(props.row.aspect, 1) }}°</b-table-column>
+          <b-table-column field="aspect" label="Aspect" v-slot="props"><AspectName :angle="props.row.aspect" /></b-table-column>
           <b-table-column field="orb" label="Orb" numeric v-slot="props">{{ round(props.row.orb, 2) }}</b-table-column>
-          <b-table-column field="divergence" label="Divergence" numeric v-slot="props">{{ round(props.row.divergence, 3) }}</b-table-column>
+          <b-table-column field="divergence" label="Divergence" numeric v-slot="props">{{ roundSigned(divergenceBetween(props.row.lng_a, props.row.lng_b, props.row.aspect), 3) }}</b-table-column>
           <template #empty><p class="has-text-grey">No aspects found.</p></template>
         </b-table>
 

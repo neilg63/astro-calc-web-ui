@@ -146,11 +146,11 @@ function submit() {
           Where bodies stood at a historic moment, held as fixed points of the zodiac and placed in the sky of another moment and place.
         </InfoNote>
         <ResultPanel :data="positionsQuery.data.value" :error="positionsQuery.error.value" :loading="positionsQuery.loading.value" :last-url="positionsQuery.lastUrl.value">
+          <template #summary="{ data: res }">
+            {{ (res as TransposedPositionsResult).ps }} · positions of <UtcTime :value="(res as TransposedPositionsResult).historic_date" /> in the sky of
+            <UtcTime :value="(res as TransposedPositionsResult).date" /> · tropical longitude · angles in degrees, speeds in °/day
+          </template>
           <template #default="{ data: res }">
-            <p class="result-summary">
-              {{ (res as TransposedPositionsResult).ps }} · positions of <UtcTime :value="(res as TransposedPositionsResult).historic_date" /> in the sky of
-              <UtcTime :value="(res as TransposedPositionsResult).date" /> · tropical longitude · angles in degrees, speeds in °/day
-            </p>
             <PointsList v-if="(res as TransposedPositionsResult).points" :points="(res as TransposedPositionsResult).points!" title="Points at the moment" />
             <PointsList v-if="(res as TransposedPositionsResult).historic_points" :points="(res as TransposedPositionsResult).historic_points!" title="Historic points" />
             <b-table :data="rows" striped narrowed scrollable>
@@ -173,11 +173,11 @@ function submit() {
           Rise, set and meridian transits of the points where bodies stood at a historic moment, for each local day at another place.
         </InfoNote>
         <ResultPanel :data="transitsQuery.data.value" :error="transitsQuery.error.value" :loading="transitsQuery.loading.value" :last-url="transitsQuery.lastUrl.value">
+          <template #summary="{ data: res }">
+            {{ (res as TransposedTransitsResult).ps }} · positions of <UtcTime :value="(res as TransposedTransitsResult).historic_date" /> ·
+            horizon: {{ round((res as TransposedTransitsResult).horizon_alt, 2) }}°
+          </template>
           <template #default="{ data: res }">
-            <p class="result-summary">
-              {{ (res as TransposedTransitsResult).ps }} · positions of <UtcTime :value="(res as TransposedTransitsResult).historic_date" /> ·
-              horizon: {{ round((res as TransposedTransitsResult).horizon_alt, 2) }}°
-            </p>
             <b-tabs v-model="bodyTab" size="is-small" :animated="false" class="rise-sets-tabs">
               <b-tab-item v-for="body in (res as TransposedTransitsResult).bodies" :key="body.key" :label="withBodySymbol(body.source, bodyName(body.source))"><template #header><span><GlyphText :text="withBodySymbol(body.source, bodyName(body.source))" /></span></template>
                 <p class="result-summary">

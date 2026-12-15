@@ -57,7 +57,7 @@ const stop = watch(
     if (!systems.codes.length) {
       systems.codes = list.map((h) => h.code)
       // After a reload the list arrives once the page is up: only now is its query known.
-      nextTick(() => runButton.value?.send('preload'))
+      nextTick(() => runButton.value?.open())
     }
     queueMicrotask(() => stop())
   },
@@ -124,18 +124,18 @@ function submit() {
   <b-tabs v-model="activeTab" size="is-small" :animated="false" class="rise-sets-tabs houses-tabs">
     <b-tab-item :label="TABS[0]!.label" :icon="TABS[0]!.icon">
       <ResultPanel :data="data" :error="error" :loading="loading" :last-url="lastUrl">
+        <template #summary>Cusps are {{ applied ? `sidereal (${ayanamshaLabel(applied.name)})` : 'tropical' }}</template>
         <template #default="{ data: res }">
-          <p class="result-summary">Cusps are {{ applied ? `sidereal (${ayanamshaLabel(applied.name)})` : 'tropical' }}</p>
           <HouseDial :sets="(res as HousesResult).sets" :ascendant="(res as HousesResult).angles.ascendant - shift" :mc="(res as HousesResult).angles.mc - shift" />
         </template>
       </ResultPanel>
     </b-tab-item>
     <b-tab-item :label="TABS[1]!.label" :icon="TABS[1]!.icon">
   <ResultPanel :data="data" :error="error" :loading="loading" :last-url="lastUrl">
+    <template #summary>Cusps are {{ applied ? `sidereal (${ayanamshaLabel(applied.name)})` : 'tropical' }}</template>
     <template #default="{ data: res }">
       <PointsList :points="(res as HousesResult).angles" :ayanamsha="applied" />
       <AyanamshaList :ayanamshas="applied ? [applied] : []" />
-      <p class="result-summary">Cusps are {{ applied ? `sidereal (${ayanamshaLabel(applied.name)})` : 'tropical' }}</p>
       <!-- A row per system and a column per house. The 36 Gauquelin sectors go three to a cell. -->
       <b-table :data="(res as HousesResult).sets" striped narrowed class="houses-table" :row-class="(row: HouseSet) => (row.cusps.length > HOUSE_COLUMNS ? 'is-sectors' : '')">
         <b-table-column field="name" label="System" sticky v-slot="props">
@@ -166,9 +166,9 @@ function submit() {
     </b-tab-item>
     <b-tab-item :label="TABS[2]!.label" :icon="TABS[2]!.icon">
       <ResultPanel :data="data" :error="error" :loading="loading" :last-url="lastUrl">
+        <template #summary>The ascendant and the other points of the moment and place. They are tropical, whatever zodiac the cusps are in.</template>
         <template #default="{ data: res }">
           <p class="title is-4 houses-ascendant"><DegreeValue :value="(res as HousesResult).angles.ascendant" :ayanamsha="null" /></p>
-          <p class="result-summary">The ascendant and the other points of the moment and place. They are tropical, whatever zodiac the cusps are in.</p>
           <PointsTable :points="(res as HousesResult).angles" />
         </template>
       </ResultPanel>

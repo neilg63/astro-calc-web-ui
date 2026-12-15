@@ -89,13 +89,13 @@ const perPage = usePerPage()
     <InfoNote>The ascendant at even steps around a moment, with the chart points of the moment itself.</InfoNote>
 
     <ResultPanel :data="data" :error="error" :loading="loading" :last-url="lastUrl">
+      <template #summary="{ data: res }">
+        {{ (res as AscendantTimelineResult).ascendants.length }} samples · {{ (res as AscendantTimelineResult).pd }} per day ·
+        {{ (res as AscendantTimelineResult).pdays }} days before to {{ (res as AscendantTimelineResult).days }} days after
+        <UtcTime :value="(res as AscendantTimelineResult).date" />
+        <template v-if="reference !== null"> · reference time <UtcTime :value="reference" /></template>
+      </template>
       <template #default="{ data: res }">
-        <p class="result-summary">
-          {{ (res as AscendantTimelineResult).ascendants.length }} samples · {{ (res as AscendantTimelineResult).pd }} per day ·
-          {{ (res as AscendantTimelineResult).pdays }} days before to {{ (res as AscendantTimelineResult).days }} days after
-          <UtcTime :value="(res as AscendantTimelineResult).date" />
-          <template v-if="reference !== null"> · reference time <UtcTime :value="reference" /></template>
-        </p>
         <b-tabs v-model="activeTab" size="is-small" :animated="false" class="rise-sets-tabs ascendant-timeline-tabs">
           <b-tab-item label="Dial" icon="clock-outline">
             <AscendantDial :samples="(res as AscendantTimelineResult).ascendants" :moment="reference" :caption="placeCaption((res as AscendantTimelineResult).geo)" />

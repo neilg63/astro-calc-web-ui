@@ -324,15 +324,15 @@ function submit() {
       </b-tab-item>
       <b-tab-item :label="TABS[1]!.label" :icon="TABS[1]!.icon">
     <ResultPanel :data="extended.data.value" :error="extended.error.value" :loading="extended.loading.value" :last-url="extended.lastUrl.value">
+      <template #summary="{ data: res }">
+        {{ isPaired ? 'geocentric and topocentric' : (res as ExtendedResult).ps }} ·
+        <template v-if="(res as ExtendedResult).sidereal && (res as ExtendedResult).ayanamshas.length">
+          sidereal longitude ({{ ayanamshaLabel((res as ExtendedResult).ayanamshas[0].name) }}, {{ round((res as ExtendedResult).ayanamshas[0].value, 4) }}°)
+        </template>
+        <template v-else>tropical longitude</template>
+        · angles in degrees, <template v-if="showSpeeds">speeds in °/day, </template>distance in AU
+      </template>
       <template #default="{ data: res }">
-        <p class="result-summary">
-          {{ isPaired ? 'geocentric and topocentric' : (res as ExtendedResult).ps }} ·
-          <template v-if="(res as ExtendedResult).sidereal && (res as ExtendedResult).ayanamshas.length">
-            sidereal longitude ({{ ayanamshaLabel((res as ExtendedResult).ayanamshas[0].name) }}, {{ round((res as ExtendedResult).ayanamshas[0].value, 4) }}°)
-          </template>
-          <template v-else>tropical longitude</template>
-          · angles in degrees, <template v-if="showSpeeds">speeds in °/day, </template>distance in AU
-        </p>
         <PointsList v-if="(res as ExtendedResult).points" :points="(res as ExtendedResult).points!" :ayanamsha="(res as ExtendedResult).ayanamshas[0]" />
         <div class="extended-table-wrap">
           <div class="extended-columns buttons are-small">

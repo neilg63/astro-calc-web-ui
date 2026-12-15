@@ -109,6 +109,15 @@ function submit() {
     sid: aya.value ? 1 : undefined,
   })
 }
+
+/** What the series is, for the line beside the choice of times: it holds for the wheel and the table. */
+const summary = computed(() => {
+  const res = data.value as TimelineResult | null
+  if (!res) return ''
+  const ayanamsha = res.sidereal ? res.ayanamshas[0] : undefined
+  const zodiac = ayanamsha ? `sidereal (${ayanamshaLabel(ayanamsha.name)}, ${round(ayanamsha.value, 4)}°)` : 'tropical'
+  return `${res.ps} · ${zodiac} · ${rows.value.length} samples`
+})
 </script>
 
 <template>
@@ -137,19 +146,11 @@ function submit() {
     <InfoNote>Ecliptic longitudes over time: the bodies moving round the zodiac wheel, and side by side in a table. A retrograde longitude is marked ℞.</InfoNote>
 
     <ResultPanel :data="data" :error="error" :loading="loading" :last-url="lastUrl">
+      <template #summary>{{ summary }}<template v-if="refTime !== null"> · reference time <UtcTime :value="refTime" /></template></template>
       <template #default="{ data: res }">
-        <p class="result-summary">
-          {{ (res as TimelineResult).ps }} ·
-          <template v-if="(res as TimelineResult).sidereal && (res as TimelineResult).ayanamshas.length">
-            sidereal ({{ ayanamshaLabel((res as TimelineResult).ayanamshas[0].name) }}, {{ round((res as TimelineResult).ayanamshas[0].value, 4) }}°)
-          </template>
-          <template v-else>tropical</template>
-          · {{ rows.length }} samples
-          <template v-if="refTime !== null"> · reference time <UtcTime :value="refTime" /></template>
-        </p>
         <b-tabs v-model="activeTab" size="is-small" :animated="false" class="rise-sets-tabs longitude-timeline-tabs">
           <b-tab-item label="Wheel" icon="chart-donut">
-            <TimelineWheel :bodies="(res as TimelineResult).bodies" :name-of="bodyName" :terrestrial="isTerrestrial((res as TimelineResult).ps)" :moment="refTime" />
+            <TimelineWheel :bodies="(res as TimelineResult).bodies" :name-of="bodyName" :terrestrial="isTerrestrial((res as TimelineResult).ps)" :moment="refTime" :autoplay="activeTab === 0" />
           </b-tab-item>
           <b-tab-item label="Table" icon="table">
             <b-table :data="rows" striped narrowed scrollable :paginated="rows.length > perPage" :per-page="perPage" class="jd-table longitude-timeline-table" :row-class="(row: Row) => (row.jd === referenceRow?.jd ? 'is-selected' : '')">

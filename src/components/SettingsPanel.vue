@@ -80,8 +80,8 @@ function resetPreferences() {
           <p class="date-format-sample help">Local times are shown like this: <strong>{{ sample }}</strong>. UTC times, Julian Days and exports stay in the ISO form, 2026-12-07 19:34:05.</p>
         </div>
         <div class="column is-full">
-          <b-field class="auto-recalc-setting" horizontal label="Recalculate" message="Off: a changed form is flagged and waits for the Calculate button. On: results are fetched again about a second after the last change.">
-            <b-switch v-model="autoRecalc" size="is-small">Automatically, after the form changes</b-switch>
+          <b-field class="auto-recalc-setting" horizontal label="Recalculate" message="Off: a changed form is flagged and waits for the Calculate button. On: a page calculates as it opens, and again when you leave a control you have changed. Bulk always waits for the button.">
+            <b-switch v-model="autoRecalc" size="is-small">Automatically, when you leave a changed control</b-switch>
           </b-field>
         </div>
       </div>

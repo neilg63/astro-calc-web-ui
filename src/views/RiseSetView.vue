@@ -231,8 +231,8 @@ function submit() {
       <b-tab-item :label="TABS[2].label" :icon="TABS[2].icon">
         <InfoNote>Rise, set and meridian transits for each local day, with the altitude range.</InfoNote>
         <ResultPanel :data="daysQuery.data.value" :error="daysQuery.error.value" :loading="daysQuery.loading.value" :last-url="daysQuery.lastUrl.value">
+          <template #summary="{ data: res }">{{ optionsSummary((res as RiseSetsResult).options) }}</template>
           <template #default="{ data: res }">
-            <p class="result-summary">{{ optionsSummary((res as RiseSetsResult).options) }}</p>
             <b-tabs v-model="bodyTab" size="is-small" :animated="false" class="rise-sets-tabs">
               <b-tab-item v-for="body in (res as RiseSetsResult).bodies" :key="body.key" :label="withBodySymbol(body.key, bodyName(body.key))"><template #header><span><GlyphText :text="withBodySymbol(body.key, bodyName(body.key))" /></span></template>
                 <b-table :data="body.days" striped narrowed class="jd-table">

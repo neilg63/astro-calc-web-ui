@@ -28,6 +28,8 @@ export interface PlaceChoice {
   zone: string
   lat: number
   lng: number
+  /** Whether the browser gave it, and the user did not choose it: it then follows the visitor. */
+  detected?: boolean
 }
 
 /** Coordinates that a place search writes to, with the place it last chose. */
@@ -66,6 +68,8 @@ export interface HistoricChoice {
 export interface PreferencesState {
   /** The API server: set when the site is built (see `API_BASE`), never chosen by the user. */
   apiBase: string
+  /** Whether the browser was already asked for the visitor's own location, and answered. */
+  locationAsked: boolean
   lat: number
   lng: number
   alt: number
@@ -99,7 +103,7 @@ export interface PreferencesState {
   houseSystems: string[]
   aspects: AspectDef[]
   defaultOrb: number
-  /** Whether a page recalculates by itself, a moment after its form was last changed. */
+  /** Whether a page calculates by itself, as it opens and once a changed control is left. */
   autoRecalc: boolean
   /** Whether the control form at the head of each page is minimised to its one-line summary. */
   formMinimised: boolean
@@ -107,18 +111,20 @@ export interface PreferencesState {
   perPage: number
 }
 
-/** 2: the default perspective became topocentric. 3: the default aspect orbs were halved. */
-const DEFAULTS_VERSION = 3
+/** 2: the default perspective became topocentric. 3: the default aspect orbs were halved. 4: pages recalculate by themselves. */
+const DEFAULTS_VERSION = 4
 
 /** The aspect orbs that were the defaults before version 3, as stored: `angle:orb`. */
 const OLD_DEFAULT_ASPECTS = '0:8,180:8,90:8,120:8,150:3,60:6'
 
+/** Where every visitor starts: London. */
+export const DEFAULT_PLACE = { lat: 51.5074, lng: -0.1278, alt: 100 }
+
 function defaults(): PreferencesState {
   return {
     apiBase: API_BASE,
-    lat: 51.5074,
-    lng: -0.1278,
-    alt: 100,
+    ...DEFAULT_PLACE,
+    locationAsked: false,
     place: null,
     tzOffset: null,
     tzManual: false,
@@ -128,7 +134,7 @@ function defaults(): PreferencesState {
     timeFormat: 'auto',
     tzOffsetHours: 0,
     moment: { mode: 'now', dt: '', jd: 2451545.0 },
-    historic: { mode: 'dt', dt: '2000-01-01T12:00:00', jd: 2451545.0, lat: 51.5074, lng: -0.1278, alt: 100, place: null, tzOffset: null, tzManual: false },
+    historic: { mode: 'dt', dt: '2000-01-01T12:00:00', jd: 2451545.0, ...DEFAULT_PLACE, place: null, tzOffset: null, tzManual: false },
     cs: 'ecl',
     ps: 'topo',
     theme: 'system',
@@ -145,7 +151,7 @@ function defaults(): PreferencesState {
       { angle: 60, orb: 3 },
     ],
     defaultOrb: 4,
-    autoRecalc: false,
+    autoRecalc: true,
     formMinimised: false,
     perPage: 120,
   }
@@ -171,6 +177,8 @@ export const usePreferencesStore = defineStore('preferences', {
       if (saved.aspects?.map((a) => `${a.angle}:${a.orb}`).join() === OLD_DEFAULT_ASPECTS) delete saved.aspects
       if (saved.defaultOrb === 8) delete saved.defaultOrb
     }
+    // It was off by default, so a stored "off" may be no more than that.
+    if ((saved.defaultsVersion ?? 1) < 4) delete saved.autoRecalc
     saved.defaultsVersion = DEFAULTS_VERSION
     // The server is the build's, whatever an older version of the settings stored.
     delete saved.apiBase

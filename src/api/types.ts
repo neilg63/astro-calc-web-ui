@@ -61,6 +61,7 @@ export interface AspectMatch {
   b: string
   aspect: number
   orb: number
+  /** Degrees from exact: negative when the two are closer together than the exact angle (older servers give no sign). */
   divergence: number
   separation: number
 }
@@ -308,6 +309,7 @@ export interface BulkAspectHit {
   lng_b: number
   aspect: number
   orb: number
+  /** Degrees from exact: negative when the two are closer together than the exact angle (older servers give no sign). */
   divergence: number
 }
 
