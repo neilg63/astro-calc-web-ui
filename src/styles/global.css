@@ -117,7 +117,7 @@
  *                   .retro-loop-callout-date and .retro-loop-event (the event's dot), .retro-loop-sun, .retro-loop-body (the moving
  *                   body: a disc and its glyph), .retro-loop-line (.is-pre, .is-retro, .is-post), .retro-loop-handle;
  *                   .retro-loop-legend (li.is-pre, .is-retro, .is-post, .is-zone, .is-day; .is-listed: one to a line) and .retro-loop-explanation,
- *                   together in .retro-loop-notes (laid over the drawing's top right corner) or in the tooltip of .retro-loop-info, .retro-loop-events (the table of
+ *                   together in .retro-loop-notes (laid over the drawing's top right corner; the explanation is in an .info-note there) or in the tooltip of .retro-loop-info, .retro-loop-events (the table of
  *                   events) and .retro-loop-event-name);
  *                   .rise-set-tabs (Rise and Set: the Sun and Moon Paths, Rise / Set, By Day and Indian Day panes);
  *                   .transposed-tabs (Transpositions: the Positions and Transits panes);
@@ -239,7 +239,9 @@
  *                   .range-end-fields, .aspect-orbs-editor, .aspect-orbs-row,
  *                   .aspect-orbs-list, .aspect-orbs-name, .aspect-orbs-orb,
  *                   .aspect-orbs-remove, .aspect-orbs-add-row,
- *                   .aspect-orbs-select, .aspect-orbs-add
+ *                   .aspect-orbs-select, .aspect-orbs-add, .aspect-orbs-remove-tip and
+ *                   .aspect-orbs-add-tip (the tooltips round the - and + buttons; .is-confirm on
+ *                   .aspect-orbs-add while it is a tick)
  *   Symbols         .glyph: the span (in SVG, tspan) round every sign or body symbol, drawn from the
  *                   astro-symbols font. With it go the set and the symbol: .sign and .aries to
  *                   .pisces (`glyph sign leo`), or .graha and the body's key (`glyph graha su`)
@@ -833,7 +835,62 @@
 }
 
 .aspect-orbs-orb {
-  width: 4rem;
+  width: 100%;
+  max-width: 3em;
+}
+
+/* Nearer its input than the row's gap. In rem, as the button's own text is smaller. */
+#app .aspect-orbs-remove-tip {
+  margin-left: -0.25rem;
+}
+
+/* Set apart from the box before it. */
+#app .aspect-orbs-add-tip {
+  margin-left: 0.5rem;
+}
+
+/* The sign alone, with no box, also when pointed at; the keyboard focus ring stays. */
+#app .aspect-orbs-remove.button.is-outlined,
+#app .aspect-orbs-remove.button.is-outlined:hover,
+#app .aspect-orbs-add.button.is-outlined,
+#app .aspect-orbs-add.button.is-outlined:hover {
+  --bulma-button-border-width: 1px;
+  border-color: transparent;
+  background: none;
+}
+
+#app .aspect-orbs-remove .icon .mdi::before {
+  font-size: 1.125rem;
+}
+
+#app .aspect-orbs-add .icon .mdi::before {
+  font-size: 1.5rem;
+}
+
+#app .aspect-orbs-remove.button.is-outlined:not(:focus-visible),
+#app .aspect-orbs-add.button.is-outlined:not(:focus-visible) {
+  box-shadow: none;
+}
+
+#app .aspect-orbs-remove.button.is-outlined,
+#app .aspect-orbs-remove.button.is-outlined:hover {
+  color: var(--bulma-danger);
+}
+
+#app .aspect-orbs-add.button.is-outlined,
+#app .aspect-orbs-add.button.is-outlined:hover {
+  color: var(--bulma-text-strong);
+}
+
+/* While an aspect is being chosen: a tick that confirms it. */
+#app .aspect-orbs-add.is-confirm.button.is-outlined,
+#app .aspect-orbs-add.is-confirm.button.is-outlined:hover {
+  color: var(--bulma-success);
+}
+
+#app .aspect-orbs-remove.button.is-outlined:hover .icon,
+#app .aspect-orbs-add.button.is-outlined:hover .icon {
+  transform: scale(1.15);
 }
 
 #app .home-tile-grid > a  {
@@ -1056,15 +1113,51 @@
   cursor: help;
 }
 
+/* Half as big again as a small icon. */
+#app .info-note-button .icon {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+#app .info-note-button .icon .mdi::before {
+  font-size: 1.5rem;
+}
+
 #app .info-note-button:hover,
 #app .info-note-button:focus-visible {
   color: var(--acw-accent);
 }
 
-#app .info-note .tooltip-content {
-  width: 320px;
+/* Its top right corner stays beside the icon: it opens from there, down and to the left. */
+#app .info-note.b-tooltip.is-left .tooltip-content {
+  top: 0;
+  /* On a phone, what is left beside the icon. */
+  width: min(320px, calc(100vw - 6rem));
   white-space: normal;
   text-align: left;
+  transform: none;
+  transform-origin: top right;
+}
+
+#app .info-note.b-tooltip.is-left .tooltip-content::before {
+  top: 0.9rem;
+}
+
+#app .info-note .tooltip-content.fade-enter-active,
+#app .info-note .tooltip-content.fade-leave-active {
+  transition: opacity 180ms ease-out, transform 180ms ease-out;
+}
+
+#app .info-note.b-tooltip.is-left .tooltip-content.fade-enter-from,
+#app .info-note.b-tooltip.is-left .tooltip-content.fade-leave-to {
+  transform: scale(0.2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #app .info-note.b-tooltip.is-left .tooltip-content.fade-enter-from,
+  #app .info-note.b-tooltip.is-left .tooltip-content.fade-leave-to {
+    transform: none;
+  }
 }
 
 #app .result-summary {

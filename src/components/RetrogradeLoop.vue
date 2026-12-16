@@ -18,6 +18,7 @@ import GlyphText from './GlyphText.vue'
 import UtcTime from './UtcTime.vue'
 import DegreeValue from './DegreeValue.vue'
 import FullscreenToggle from './FullscreenToggle.vue'
+import InfoNote from './InfoNote.vue'
 import RetrogradePhases from './RetrogradePhases.vue'
 import RetrogradeOrbits, { SQUEEZED_BEYOND } from './RetrogradeOrbits.vue'
 import type { MotionEvent, MotionSample } from '../api/types'
@@ -509,16 +510,16 @@ const explanation = computed(() => {
   return 'East is on the left, as in the sky seen from the northern hemisphere. Click a label to show its moment.'
 })
 /**
- * Where the key and the explanation lie over the drawing: the top right corner of the phases
- * and of the orbits, where there is room beside what is drawn. Null elsewhere: they are then
- * in the tooltip of a button among the controls.
+ * Where the key lies over the drawing, with the explanation in the tooltip of an info icon at
+ * its top right: the top right corner of the phases and of the orbits, where there is room
+ * beside what is drawn. Null elsewhere: both are then in the tooltip of a button among the
+ * controls.
  */
 const notesBox = computed<Box | null>(() => {
   const width = NOTES_WIDTH
   const room = props.view === 'orbits' ? (W.value - size.height) / 2 >= width + 16 : props.view === 'phases' && W.value >= 980
   if (!room) return null
-  const lines = Math.ceil(explanation.value.length / 44)
-  const height = key.value.length * 18 + lines * 17 + 22
+  const height = key.value.length * 18 + 19
   // In the right corner it stands under the speed and the settings.
   const top = boxesSide.value !== 'left' && W.value >= 720 ? 6 + 2 * HEAD_PART.height + 4 : 6
   // On the left it stands inside the figures, which keep the corner.
@@ -658,8 +659,8 @@ function show(marker: Marker) {
       <div v-if="now.pheno && now.pheno.magnitude !== null"><dt>Magnitude</dt><dd>{{ now.pheno.magnitude > 0 ? '+' : '' }}{{ round(now.pheno.magnitude, 1) }}</dd></div>
     </dl>
     <div v-if="notesBox" class="retro-loop-notes" :style="{ left: `${notesBox.left}px`, top: `${notesBox.top}px`, width: `${notesBox.right - notesBox.left}px` }">
+      <InfoNote>{{ explanation }}</InfoNote>
       <ul class="retro-loop-legend is-listed"><li v-for="item in key" :key="item.phase" :class="`is-${item.phase}`">{{ item.text }}</li></ul>
-      <p class="retro-loop-explanation">{{ explanation }}</p>
     </div>
     <!-- The moment on show and the speed: laid over the drawing, or above it where there is no room. -->
     <div ref="head" class="retro-loop-head" :class="{ 'is-over': headSpots }">

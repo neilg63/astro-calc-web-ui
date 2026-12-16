@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import type { AspectDef } from '../stores/preferences'
 import { aspectByAngle, aspectDegrees, aspectName, aspects, suggestedOrb } from '../lib/aspects'
 import AspectName from './AspectName.vue'
@@ -27,8 +27,27 @@ const toAddDegrees = computed(() => {
   return aspect ? aspectDegrees(aspect.deg) : ''
 })
 
+/** Whether an aspect is being chosen: the list is open and the + is a tick that confirms it. */
+const choosing = ref(false)
+const addRowElement = ref<HTMLElement>()
+
+async function startChoosing() {
+  choosing.value = true
+  await nextTick()
+  addRowElement.value?.querySelector('select')?.focus()
+}
+
+function cancelChoosing() {
+  if (!choosing.value) return
+  choosing.value = false
+  addRowElement.value?.querySelector('button')?.focus()
+}
+
+const addLabel = computed(() => (choosing.value ? `Add ${toAdd.value}` : 'Add new aspect'))
+
 function addRow() {
   const aspect = aspects.find((a) => a.key === toAdd.value)
+  choosing.value = false
   if (!aspect) return
   emit('update:modelValue', [...props.modelValue, { angle: aspect.deg, orb: suggestedOrb(aspect.key) }])
 }
@@ -62,15 +81,19 @@ function updateOrb(index: number, orb: number) {
           :controls="false"
           size="is-small"
         />
-        <b-button class="aspect-orbs-remove" type="is-danger" size="is-small" outlined icon-left="minus" :aria-label="`Remove ${aspectName(row.angle)}`" @click="removeRow(i)" />
+        <b-tooltip v-if="modelValue.length > 1" class="aspect-orbs-remove-tip" :label="`Remove ${aspectName(row.angle)}`" position="is-top">
+          <b-button class="aspect-orbs-remove" type="is-danger" size="is-small" outlined icon-left="minus" :aria-label="`Remove ${aspectName(row.angle)}`" @click="removeRow(i)" />
+        </b-tooltip>
       </div>
-      <div v-if="available.length" class="aspect-orbs-row aspect-orbs-add-row">
-        <b-tooltip class="aspect-orbs-select" :label="toAddDegrees" position="is-top">
+      <div v-if="available.length" ref="addRowElement" class="aspect-orbs-row aspect-orbs-add-row" @keydown.esc="cancelChoosing">
+        <b-tooltip v-if="choosing" class="aspect-orbs-select" :label="toAddDegrees" position="is-top">
           <b-select v-model="toAdd" size="is-small" expanded aria-label="Aspect to add">
             <option v-for="a in available" :key="a.key" :value="a.key" :title="aspectDegrees(a.deg)">{{ a.key }}</option>
           </b-select>
         </b-tooltip>
-        <b-button class="aspect-orbs-add" type="is-primary" size="is-small" outlined icon-left="plus" aria-label="Add aspect" @click="addRow" />
+        <b-tooltip class="aspect-orbs-add-tip" :label="addLabel" position="is-top">
+          <b-button class="aspect-orbs-add" :class="{ 'is-confirm': choosing }" type="is-primary" size="is-small" outlined :icon-left="choosing ? 'check' : 'plus'" :aria-label="addLabel" @click="choosing ? addRow() : startChoosing()" />
+        </b-tooltip>
       </div>
     </div>
   </b-field>
