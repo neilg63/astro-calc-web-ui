@@ -4,6 +4,7 @@ import { ZODIAC_SIGNS, signDmsParts } from '../lib/degrees'
 import { signGlyphClass } from '../lib/glyphs'
 import GlyphText from './GlyphText.vue'
 import { shortHouseName } from '../lib/houses'
+import { LEXICON, houseSystemName } from '../lib/lexicon'
 import type { HouseSet } from '../api/types'
 import FullscreenToggle from './FullscreenToggle.vue'
 import { useFullscreen } from '../lib/fullscreen'
@@ -36,24 +37,6 @@ const SWING_MS = 550
 /** The system shown first, where the result has it. */
 const PREFERRED = 'P'
 
-/** What each system does, by the API's letter. */
-const NOTES: Record<string, string> = {
-  W: 'Each house is one whole sign, starting with the rising sign',
-  E: '30° houses measured from the ascendant',
-  V: 'Equal houses with the ascendant in the middle of house 1',
-  O: 'Each quadrant split into three equal parts along the ecliptic',
-  P: "Each quadrant's semi-arc split into three equal parts by time",
-  K: 'Houses split by the time the midheaven degree takes to rise (birthplace system)',
-  B: "The ascendant's diurnal arc split by right ascension",
-  C: 'The prime vertical split into 30° arcs',
-  R: 'The celestial equator split into 30° arcs',
-  T: 'Polich-Page; a close approximation of Placidus',
-  M: 'The equator split from the ARMC; ignores the ascendant',
-  X: 'Axial: the equator split from the ARMC, cusp 10 on the midheaven',
-  H: 'Azimuthal: the horizon split into 30° arcs',
-  U: 'The great circle through the ascendant and zenith, split into 30° arcs',
-  G: '36 sectors, divided by semi-arc as Placidus is, numbered clockwise from the ascendant',
-}
 
 const rad = (deg: number) => (deg * Math.PI) / 180
 const mod = (a: number, b: number) => ((a % b) + b) % b
@@ -168,14 +151,14 @@ const isSectors = computed(() => (currentSet.value?.cusps.length ?? 12) === 36)
 const note = computed(() => {
   const set = currentSet.value
   if (!set) return ''
-  return NOTES[set.system] ?? ''
+  return (LEXICON.houseSystemNotes as Record<string, string>)[set.system] ?? ''
 })
 </script>
 
 <template>
   <div ref="root" class="house-dial fullscreen-view" :class="{ 'is-sectors': isSectors }">
     <FullscreenToggle :active="fullscreen.active.value" @toggle="fullscreen.toggle" />
-    <svg v-if="currentSet" class="house-dial-chart" viewBox="0 0 680 560" role="img" :aria-label="`The houses of ${currentSet.name} on the zodiac`">
+    <svg v-if="currentSet" class="house-dial-chart" viewBox="0 0 680 560" role="img" :aria-label="`The houses of ${houseSystemName(currentSet.system)} on the zodiac`">
       <circle class="house-dial-ring" :cx="CX" :cy="CY" :r="R_OUTER" />
       <circle class="house-dial-ring" :cx="CX" :cy="CY" :r="R_SIGNS" />
       <g v-for="(sign, i) in signs" :key="sign.name">
@@ -213,7 +196,7 @@ const note = computed(() => {
         :key="set.system"
         size="is-small"
         :type="set.system === current ? 'is-primary' : undefined"
-        :title="set.name"
+        :title="houseSystemName(set.system)"
         :aria-pressed="set.system === current"
         @click="show(set.system)"
       >

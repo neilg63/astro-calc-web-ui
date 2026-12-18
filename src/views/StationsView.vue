@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { stationTypeName } from '../lib/lexicon'
 import InfoNote from '../components/InfoNote.vue'
 import ControlPanel from '../components/ControlPanel.vue'
 import { usePerPage } from '../lib/paging'
@@ -31,13 +32,6 @@ const MIN_DAYS_BEFORE = 2
 /** Where a listing by start date or Julian Day begins until a start is typed. */
 const START_DAYS_BEFORE = 60
 
-/** Display names of the API's station types. */
-const EVENT_LABELS: Record<string, string> = {
-  peak: 'Peak speed',
-  'retro-start': 'Retrograde start',
-  'retro-peak': 'Peak retrograde',
-  'retro-end': 'Retrograde end',
-}
 
 /**
  * The page's panes. Three draw one retrograde of one body, from the same answer and with the
@@ -403,7 +397,7 @@ const perPage = usePerPage()
           <b-table :data="stationRows(body)" :row-class="rowClass(body)" striped narrowed :paginated="body.stations.length > perPage" :per-page="perPage" class="jd-table">
             <template #bottom-left><RowsPerPage /></template>
             <b-table-column field="utc" label="When" v-slot="props"><UtcTime :value="props.row" /></b-table-column>
-            <b-table-column field="type" label="Event" v-slot="props"><span class="station-event" :class="`is-${props.row.type}`">{{ EVENT_LABELS[props.row.type] ?? props.row.type }}</span></b-table-column>
+            <b-table-column field="type" label="Event" v-slot="props"><span class="station-event" :class="`is-${props.row.type}`">{{ stationTypeName(props.row.type) }}</span></b-table-column>
             <b-table-column field="speed" label="Speed at station" numeric v-slot="props">{{ round(props.row.speed) }}</b-table-column>
             <b-table-column field="phase_days" label="Phase length" numeric v-slot="props">
               <span v-if="props.row.phase_days !== null" class="station-duration" :title="props.row.type === 'retro-start' ? 'How long the retrograde lasts' : 'How long the direct phase lasts'">{{ formatDaysHoursMinutes(props.row.phase_days) }}</span>

@@ -1,3 +1,4 @@
+import { aspectLabel } from './lexicon'
 import { formatFullDms } from './degrees'
 import { turn } from './retrogradeSamples'
 
@@ -64,7 +65,8 @@ export function aspectDegrees(angle: number): string {
 
 /** `trine`; an angle with no name is given in degrees. */
 export function aspectName(angle: number): string {
-  return aspectByAngle(angle)?.key ?? aspectDegrees(angle)
+  const aspect = aspectByAngle(angle)
+  return aspect ? aspectLabel(aspect.key) : aspectDegrees(angle)
 }
 
 /**

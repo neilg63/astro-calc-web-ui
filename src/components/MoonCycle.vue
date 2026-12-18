@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { pakshaName, tithiDayName } from '../lib/lexicon'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { ZODIAC_SIGNS, signDmsParts } from '../lib/degrees'
 import { signGlyphClass } from '../lib/glyphs'
@@ -329,7 +330,7 @@ function onKey(event: KeyboardEvent) {
       <div><dt>Time</dt><dd><UtcTime :value="jd" /></dd></div>
       <div><dt>Moon</dt><dd><DegreeValue :value="now.moon.lng" /></dd></div>
       <div><dt>Latitude</dt><dd>{{ round(now.moon.lat, 2) }}°</dd></div>
-      <div v-if="tithi"><dt>Tithi</dt><dd>{{ tithi.num }} {{ tithi.paksha }} {{ tithi.name }}</dd></div>
+      <div v-if="tithi"><dt>Tithi</dt><dd>{{ tithi.num }} {{ pakshaName(tithi.paksha) }} {{ tithiDayName(tithi.num) }}</dd></div>
       <div><dt>Altitude</dt><dd>{{ round(now.moonSky.alt, 1) }}° ({{ now.moonSky.alt > 0 ? 'up' : 'set' }})</dd></div>
       <div><dt>Azimuth</dt><dd>{{ round(now.moonSky.azi, 1) }}° from N</dd></div>
     </dl>

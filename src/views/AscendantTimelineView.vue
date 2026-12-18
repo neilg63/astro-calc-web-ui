@@ -7,7 +7,10 @@ import RunButton from '../components/RunButton.vue'
 import PerDaySelect from '../components/PerDaySelect.vue'
 import { computed, reactive, ref } from 'vue'
 import { useEndpoint } from '../api/useEndpoint'
-import { hourStartParams, sampleIndexAt, useMomentForm } from '../lib/queryForms'
+import { sampleIndexAt, spanStartParams, useMomentForm, useSolarRef } from '../lib/queryForms'
+import SolarRefSelect from '../components/SolarRefSelect.vue'
+import SolarRefNote from '../components/SolarRefNote.vue'
+import { solarRefName } from '../lib/lexicon'
 import MomentFields from '../components/MomentFields.vue'
 import LocationFields from '../components/LocationFields.vue'
 import ResultPanel from '../components/ResultPanel.vue'
@@ -17,20 +20,21 @@ import PointsTable from '../components/PointsTable.vue'
 import UtcTime from '../components/UtcTime.vue'
 import AscendantDial from '../components/AscendantDial.vue'
 import { currentPlace, usePreferencesStore } from '../stores/preferences'
-import type { Angles, GeoJson, Moment } from '../api/types'
+import type { Angles, GeoJson, Moment, SolarRefHead } from '../api/types'
 
 const moment = useMomentForm()
 const prefs = usePreferencesStore()
 // Half-hourly: fine enough for the dial to place each sign's rising to the minute.
 const form = reactive({ days: 8, pdays: 1, pd: 48 })
 const activeTab = ref(0)
+const solarRef = useSolarRef()
 
 interface AscendantSample {
   jd: number
   lng: number
 }
 
-interface AscendantTimelineResult {
+interface AscendantTimelineResult extends SolarRefHead {
   date: Moment
   geo: GeoJson
   days: number
@@ -59,7 +63,7 @@ function placeCaption(geo: GeoJson): string {
 }
 
 function submit() {
-  const start = hourStartParams(moment)
+  const start = spanStartParams(moment, solarRef.key)
   reference.value = start.reference
   run({ ...start.params, loc: prefs.loc, days: form.days, pdays: form.pdays, pd: form.pd })
 }
@@ -82,6 +86,7 @@ const perPage = usePerPage()
           <b-numberinput size="is-small" v-model="form.days" :min="0" step="any" :controls="false" />
         </b-field>
         <PerDaySelect v-model="form.pd" :options="[24, 48, 96]" />
+        <SolarRefSelect v-model="solarRef.key" label="Counted from" />
       </b-field>
       <RunButton :loading="loading" @click="submit" />
     </ControlPanel>
@@ -92,7 +97,7 @@ const perPage = usePerPage()
       <template #summary="{ data: res }">
         {{ (res as AscendantTimelineResult).ascendants.length }} samples · {{ (res as AscendantTimelineResult).pd }} per day ·
         {{ (res as AscendantTimelineResult).pdays }} days before to {{ (res as AscendantTimelineResult).days }} days after
-        <UtcTime :value="(res as AscendantTimelineResult).date" />
+        <SolarRefNote v-if="(res as AscendantTimelineResult).ref" :result="(res as AscendantTimelineResult)" /><UtcTime v-else :value="(res as AscendantTimelineResult).date" />
         <template v-if="reference !== null"> · reference time <UtcTime :value="reference" /></template>
       </template>
       <template #default="{ data: res }">
@@ -110,7 +115,7 @@ const perPage = usePerPage()
           </b-tab-item>
         </b-tabs>
         <div class="points-columns">
-          <PointsTable :points="(res as AscendantTimelineResult).points" title="Points at the top of the hour" paired />
+          <PointsTable :points="(res as AscendantTimelineResult).points" :title="(res as AscendantTimelineResult).ref ? `Points at ${solarRefName((res as AscendantTimelineResult).ref!).toLowerCase()}` : 'Points at the top of the hour'" paired />
         </div>
       </template>
     </ResultPanel>

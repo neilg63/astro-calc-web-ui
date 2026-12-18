@@ -52,6 +52,26 @@ export function hourStartParams(form: MomentForm): { params: Record<string, unkn
   return { params: form.mode === 'jd' ? { jd: start } : { dt: julToIsoDateTime(start) }, reference }
 }
 
+/** Where a span starts: the moment given (none), or the Sun's last upper (`mc`) or lower (`ic`) crossing of the meridian. */
+export type SolarRefKey = '' | 'mc' | 'ic'
+
+const solarRef = reactive({ key: '' as SolarRefKey })
+
+/** The start chosen for spans of time, shared by the pages that offer it for as long as the app is open. */
+export function useSolarRef(): { key: SolarRefKey } {
+  return solarRef
+}
+
+/**
+ * The moment of a span with the start in force. From a crossing of the meridian the moment
+ * is sent as it is, since the API finds the crossing before it; otherwise the span starts
+ * at the top of the hour, as `hourStartParams` has it.
+ */
+export function spanStartParams(form: MomentForm, key: SolarRefKey): { params: Record<string, unknown>; reference: number | null } {
+  const start = hourStartParams(form)
+  return key ? { params: { ...momentParams(form), ref: key }, reference: start.reference } : start
+}
+
 /** Which of a series of samples, in order of time, is the last at or before a moment; -1 when none is. */
 export function sampleIndexAt(jds: number[], moment: number | null): number {
   if (moment === null || !jds.length || moment < jds[0]! || moment > jds[jds.length - 1]! + (jds.length > 1 ? jds[1]! - jds[0]! : 0)) return -1

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { LEXICON } from '../lib/lexicon'
 import InfoNote from '../components/InfoNote.vue'
 import ControlPanel from '../components/ControlPanel.vue'
 import { computed, reactive, ref, watch } from 'vue'
@@ -122,7 +123,7 @@ interface ExtendedRow extends ExtendedBodyPosition {
   pheno?: Omit<PhenoEntry, 'key'> & { tilt?: number }
 }
 
-const VIEW_LABELS = { geoc: 'Geocentric', topo: 'Topocentric' }
+const VIEW_LABELS = LEXICON.pairedViews
 
 interface ExtendedResult {
   date: unknown
@@ -327,7 +328,7 @@ function submit() {
       <template #summary="{ data: res }">
         {{ isPaired ? 'geocentric and topocentric' : (res as ExtendedResult).ps }} ·
         <template v-if="(res as ExtendedResult).sidereal && (res as ExtendedResult).ayanamshas.length">
-          sidereal longitude ({{ ayanamshaLabel((res as ExtendedResult).ayanamshas[0].name) }}, {{ round((res as ExtendedResult).ayanamshas[0].value, 4) }}°)
+          sidereal longitude ({{ ayanamshaLabel((res as ExtendedResult).ayanamshas[0]) }}, {{ round((res as ExtendedResult).ayanamshas[0].value, 4) }}°)
         </template>
         <template v-else>tropical longitude</template>
         · angles in degrees, <template v-if="showSpeeds">speeds in °/day, </template>distance in AU

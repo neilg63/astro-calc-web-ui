@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { nakshatraName } from '../lib/lexicon'
 import InfoNote from '../components/InfoNote.vue'
 import ControlPanel from '../components/ControlPanel.vue'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
@@ -209,7 +210,7 @@ function submit() {
         </b-field>
         <b-field class="ayanamsha-select" label="Ayanamsha" label-position="on-border">
           <b-select v-model="form.aya" size="is-small">
-            <option v-for="a in reference.ayanamshas" :key="a.key" :value="a.key">{{ ayanamshaLabel(a.name) }}</option>
+            <option v-for="a in reference.ayanamshas" :key="a.key" :value="a.key">{{ ayanamshaLabel(a) }}</option>
           </b-select>
         </b-field>
       </b-field>
@@ -222,20 +223,20 @@ function submit() {
         <InfoNote>The 27 lunar mansions: 13°20′ divisions of the sidereal zodiac, each of four padas. Every graha has one, with the time it entered and how long it stays; the Moon's at birth is the birth star.</InfoNote>
         <ResultPanel :data="momentQuery.data.value" :error="momentQuery.error.value" :loading="momentQuery.loading.value" :last-url="momentQuery.lastUrl.value">
           <template #summary="{ data: res }">
-            geocentric · sidereal ({{ ayanamshaLabel((res as NakshatraResult).ayanamsha.name) }}, {{ round((res as NakshatraResult).ayanamsha.value, 4) }}°)
+            geocentric · sidereal ({{ ayanamshaLabel((res as NakshatraResult).ayanamsha) }}, {{ round((res as NakshatraResult).ayanamsha.value, 4) }}°)
           </template>
           <template #default="{ data: res }">
             <p v-if="moon" class="nakshatra-moon mb-2">
-              Moon in <strong>{{ moon.name }}</strong>, pada {{ moon.pada }} · lord <BodyKey :value="moon.lord" named />
+              Moon in <strong>{{ nakshatraName(moon.num) }}</strong>, pada {{ moon.pada }} · lord <BodyKey :value="moon.lord" named />
               <template v-if="moon.start_jd != null && moon.end_jd != null"> · entered <UtcTime :value="moon.start_jd" /> for {{ formatJdSpan(moon.start_jd, moon.end_jd) }}</template>
             </p>
             <b-table class="nakshatras-table" :data="rows" :row-class="rowClass" striped narrowed>
               <b-table-column field="key" label="Body" v-slot="props"><BodyKey :value="props.row.key" /></b-table-column>
               <b-table-column field="lng" label="Longitude" v-slot="props">
-                <DegreeValue :value="props.row.lng" :ayanamsha="ayanamshaLabel((res as NakshatraResult).ayanamsha.name)" />
+                <DegreeValue :value="props.row.lng" :ayanamsha="ayanamshaLabel((res as NakshatraResult).ayanamsha)" />
               </b-table-column>
               <b-table-column field="num" label="#" numeric v-slot="props">{{ props.row.num }}</b-table-column>
-              <b-table-column field="name" label="Nakshatra" v-slot="props"><span class="nakshatra-name">{{ props.row.name }}</span></b-table-column>
+              <b-table-column field="num" label="Nakshatra" v-slot="props"><span class="nakshatra-name">{{ nakshatraName(props.row.num) }}</span></b-table-column>
               <b-table-column field="pada" label="Pada" numeric v-slot="props">{{ props.row.pada }}</b-table-column>
               <b-table-column field="lord" label="Lord" v-slot="props"><BodyKey :value="props.row.lord" /></b-table-column>
               <b-table-column field="degrees" label="Within" numeric v-slot="props">
@@ -263,7 +264,7 @@ function submit() {
         </InfoNote>
         <ResultPanel :data="timelineQuery.data.value" :error="timelineQuery.error.value" :loading="timelineQuery.loading.value" :last-url="timelineQuery.lastUrl.value">
           <template #summary="{ data: res }">
-            geocentric · sidereal ({{ ayanamshaLabel((res as NakshatraTimelineResult).ayanamsha.name) }}, {{ round((res as NakshatraTimelineResult).ayanamsha.value, 4) }}°)
+            geocentric · sidereal ({{ ayanamshaLabel((res as NakshatraTimelineResult).ayanamsha) }}, {{ round((res as NakshatraTimelineResult).ayanamsha.value, 4) }}°)
           </template>
           <template #default>
             <b-tabs v-model="bodyTab" size="is-small" :animated="false" class="rise-sets-tabs nakshatra-timeline-tabs">
@@ -271,7 +272,7 @@ function submit() {
                 <b-table class="jd-table nakshatra-timeline-table" :data="body.rows" :row-class="stepRowClass" striped narrowed hoverable :paginated="body.rows.length > perPage" :per-page="perPage">
                   <template #bottom-left><RowsPerPage /></template>
                   <b-table-column field="num" label="#" numeric v-slot="props">{{ props.row.num }}</b-table-column>
-                  <b-table-column field="name" label="Nakshatra" v-slot="props"><span class="nakshatra-name">{{ props.row.name }}</span></b-table-column>
+                  <b-table-column field="num" label="Nakshatra" v-slot="props"><span class="nakshatra-name">{{ nakshatraName(props.row.num) }}</span></b-table-column>
                   <b-table-column field="lord" label="Lord" v-slot="props"><BodyKey :value="props.row.lord" /></b-table-column>
                   <b-table-column field="start_jd" label="Entered" v-slot="props">
                     <UtcTime v-if="props.row.start_jd != null" class="nakshatra-start" :value="props.row.start_jd" />

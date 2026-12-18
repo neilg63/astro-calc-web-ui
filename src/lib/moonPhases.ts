@@ -1,9 +1,11 @@
+import { LEXICON } from './lexicon'
+
 /** Symbols and display names of the Moon's phases, by the API's number: 1 new moon to 4 last quarter. */
 export const MOON_PHASES: Record<number, { icon: string; label: string }> = {
-  1: { icon: '●', label: 'New moon' },
-  2: { icon: '☽', label: 'First quarter' },
-  3: { icon: '○', label: 'Full moon' },
-  4: { icon: '☾', label: 'Last quarter' },
+  1: { icon: '●', label: LEXICON.moonPhases[1] },
+  2: { icon: '☽', label: LEXICON.moonPhases[2] },
+  3: { icon: '○', label: LEXICON.moonPhases[3] },
+  4: { icon: '☾', label: LEXICON.moonPhases[4] },
 }
 
 /** The names older versions of the API gave in place of the numbers. */

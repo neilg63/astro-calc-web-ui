@@ -42,6 +42,7 @@ const routes = [
   { path: '/nakshatra-timeline', redirect: { path: '/nakshatras', query: { tab: 'timeline' } } },
   // The Indian Day is a tab of the Rise and Set page.
   { path: '/indian-day', redirect: { path: '/rise-set', query: { tab: 'indian' } } },
+  { path: '/solar-time', redirect: { path: '/rise-set', query: { tab: 'solar' } } },
   { path: '/special-angles', name: 'special-angles', component: () => import('../views/SpecialAnglesView.vue'), meta: { label: 'Special Angles' } },
   // The sphutas and the Greek lots are tabs of the Special Angles page.
   { path: '/sphutas', redirect: '/special-angles' },

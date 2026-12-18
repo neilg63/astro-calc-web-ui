@@ -1,3 +1,4 @@
+import { LEXICON } from './lexicon'
 /** Degree/minute/second parts of an angle, already carried/rounded to whole arcseconds. */
 export interface Dms {
   deg: number
@@ -11,20 +12,10 @@ export interface SignPosition extends Dms {
   signSymbol: string
 }
 
-export const ZODIAC_SIGNS: Array<{ name: string; symbol: string }> = [
-  { name: 'Aries', symbol: '♈' },
-  { name: 'Taurus', symbol: '♉' },
-  { name: 'Gemini', symbol: '♊' },
-  { name: 'Cancer', symbol: '♋' },
-  { name: 'Leo', symbol: '♌' },
-  { name: 'Virgo', symbol: '♍' },
-  { name: 'Libra', symbol: '♎' },
-  { name: 'Scorpio', symbol: '♏' },
-  { name: 'Sagittarius', symbol: '♐' },
-  { name: 'Capricorn', symbol: '♑' },
-  { name: 'Aquarius', symbol: '♒' },
-  { name: 'Pisces', symbol: '♓' },
-]
+const SIGN_SYMBOLS = ['♈', '♉', '♊', '♋', '♌', '♍', '♎', '♏', '♐', '♑', '♒', '♓']
+
+/** The signs from Aries: the lexicon's names with their symbols. */
+export const ZODIAC_SIGNS: Array<{ name: string; symbol: string }> = LEXICON.signs.map((name, i) => ({ name, symbol: SIGN_SYMBOLS[i]! }))
 
 const ARCSECONDS_PER_DEGREE = 3600
 const ARCSECONDS_PER_CIRCLE = 360 * ARCSECONDS_PER_DEGREE

@@ -165,7 +165,9 @@
  *                   for the lipta, .indian-day-lipta-decimals, the decimal places, set smaller),
  *                   .indian-day-units (the row combining ghati, vighati and lipta: names in one cell, values in the next,
  *                   each .indian-day-unit or .indian-day-unit-value with its own tooltip, parted by .indian-day-separator),
- *                   .indian-day-duration (the Indian Day table's cell giving a length as days and hh:mm:ss);
+ *                   .indian-day-duration (the Indian Day table's cell giving a length as days and hh:mm:ss),
+ *                   .solar-time (the Solar Time pane), .solar-time-table (its table of solar times, kept narrow),
+ *                   .solar-time-value (a clock time or a length in it), .solar-time-transits (the Sun's and Moon's transits below it);
  *                   .nakshatras-table (the Nakshatras listing: each row is tr.nakshatra-1 to tr.nakshatra-27,
  *                   tr.pada-1 to tr.pada-4 and tr.lord-<body key>; tr.is-moon, the birth star's row, is bold),
  *                   .nakshatra-name, .nakshatra-degrees, .nakshatra-start and .nakshatra-duration (cells of that table:
@@ -217,6 +219,8 @@
  *                   .utc-offset-field (its offset from UTC as ±hh:mm; .is-manual when typed by hand),
  *                   .span-amount (the narrow number box of a timeline's span),
  *                   .per-day-select (the samples-per-day select of the timelines),
+ *                   .solar-ref-select (the select of where a span starts: the time given, solar noon or solar midnight),
+ *                   .solar-ref-note (the words in a result's summary saying which crossing it starts from),
  *                   .listing-fields, .listing-mode, .listing-before (the range of the Stations listing;
  *                   .is-manual when the days before were typed by hand),
  *                   .body-select, .historic-fields, .ayanamsha-fields, .house-system-select,
@@ -4187,4 +4191,14 @@ html.has-maximised-view {
   #app .transit-paths.fullscreen-view.is-maximised .transit-paths-cards {
     max-width: calc((100vh - 16rem) * 1.3);
   }
+}
+
+/* The Solar Time pane: a narrow table of times, then the day's transits. */
+#app .solar-time-table {
+  max-width: 34rem;
+  margin-bottom: 1.25rem;
+}
+
+#app .solar-time-value {
+  font-variant-numeric: tabular-nums;
 }

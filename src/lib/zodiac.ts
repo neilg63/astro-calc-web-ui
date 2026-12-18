@@ -1,4 +1,5 @@
 import type { ComputedRef, InjectionKey } from 'vue'
+import { ayanamshaName } from './lexicon'
 
 /**
  * Which zodiac the longitudes of a response are measured in: the name of the ayanamsha
@@ -7,11 +8,14 @@ import type { ComputedRef, InjectionKey } from 'vue'
 export const APPLIED_AYANAMSHA: InjectionKey<ComputedRef<string | null>> = Symbol('appliedAyanamsha')
 
 /**
- * The name an ayanamsha is shown by: the API's name with underscores as spaces, e.g.
- * `true citra`. The short keys (`tc`) are for requests only and are never shown.
+ * The name an ayanamsha is shown by, e.g. `true citra`, given the API's entry for it or its
+ * key (`tc`): the lexicon's name for the key. An older API's own name is used for a key
+ * the lexicon lacks. The keys themselves are for requests and are never shown.
  */
-export function ayanamshaLabel(name: string | null | undefined): string {
-  return (name ?? '').replace(/_/g, ' ').trim()
+export function ayanamshaLabel(ayanamsha: string | { key?: string | null; name?: string | null } | null | undefined): string {
+  if (!ayanamsha) return ''
+  const [key, name] = typeof ayanamsha === 'string' ? [ayanamsha, ayanamsha] : [ayanamsha.key, ayanamsha.name ?? ayanamsha.key]
+  return ayanamshaName(key) ?? (name ?? '').replace(/_/g, ' ').trim()
 }
 
 /** The ayanamshas listed first, in this order; the rest follow in the API's order. */

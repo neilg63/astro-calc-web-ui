@@ -3,6 +3,7 @@ import { createApiClient } from '../api/client'
 import type { BodyRef, StarRef } from '../api/types'
 import { usePreferencesStore } from './preferences'
 import { orderAyanamshas } from '../lib/zodiac'
+import { ayanamshaName, bodyName, houseSystemName } from '../lib/lexicon'
 
 export interface HouseSystemRef {
   code: string
@@ -37,7 +38,7 @@ export const useReferenceStore = defineStore('reference', {
     error: null,
   }),
   getters: {
-    /** The API's name of an ayanamsha given its key (or its name); the value itself if unknown. */
+    /** The name of an ayanamsha given its key (or its name); the value itself if unknown. */
     ayanamshaName: (state) => (keyOrName: string) => state.ayanamshas.find((a) => a.key === keyOrName || a.name === keyOrName)?.name ?? keyOrName,
   },
   actions: {
@@ -56,14 +57,15 @@ export const useReferenceStore = defineStore('reference', {
           client.get('/ayanamsha', { params: { aya: 'all' } }),
           client.get('/houses', { params: { hsys: 'all', loc: prefs.loc } }),
         ])
-        this.bodies = bodiesRes.data.bodies ?? []
+        // The API identifies by key alone: the names come from the lexicon.
+        this.bodies = (bodiesRes.data.bodies ?? []).map((b: { key: string; name?: string; available: boolean }): BodyRef => ({ ...b, name: bodyName(b.key) ?? b.name ?? b.key }))
         this.stars = starsRes.data.stars ?? []
         this.ayanamshas = orderAyanamshas(
           (ayaRes.data.ayanamshas ?? [])
             .filter((a: { key: string | null }) => a.key)
-            .map((a: { key: string; name: string }): AyanamshaRef => ({ key: a.key, name: a.name })),
+            .map((a: { key: string; name?: string }): AyanamshaRef => ({ key: a.key, name: ayanamshaName(a.key) ?? a.name ?? a.key })),
         )
-        this.houseSystems = (housesRes.data.sets ?? []).map((s: { system: string; name: string }) => ({ code: s.system, name: s.name }))
+        this.houseSystems = (housesRes.data.sets ?? []).map((s: { system: string }) => ({ code: s.system, name: houseSystemName(s.system) }))
         this.loaded = true
       } catch (err) {
         this.error = err instanceof Error ? err.message : String(err)

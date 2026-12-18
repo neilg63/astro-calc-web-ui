@@ -8,7 +8,10 @@ import { useRoute, useRouter } from 'vue-router'
 import { withBodySymbol } from '../lib/bodies'
 import { useEndpoint } from '../api/useEndpoint'
 import { useReferenceStore } from '../stores/reference'
-import { momentParams, useMomentForm } from '../lib/queryForms'
+import { momentParams, useMomentForm, useSolarRef } from '../lib/queryForms'
+import SolarRefSelect from '../components/SolarRefSelect.vue'
+import SolarRefNote from '../components/SolarRefNote.vue'
+import SolarTimeTable, { type SolarTimeResult } from '../components/SolarTimeTable.vue'
 import MomentFields from '../components/MomentFields.vue'
 import LocationFields from '../components/LocationFields.vue'
 import BodySelect from '../components/BodySelect.vue'
@@ -18,13 +21,13 @@ import TransitPaths, { type TransitEventsResult } from '../components/TransitPat
 import IndianDayTable, { type IndianDayResult } from '../components/IndianDayTable.vue'
 import { usePreferencesStore } from '../stores/preferences'
 import { round } from '../lib/format'
-import type { DayTransitsForBody, GeoJson, RiseSetDay, RiseSetDaysForBody, RiseSetOptionsJson } from '../api/types'
+import type { DayTransitsForBody, GeoJson, RiseSetDay, RiseSetDaysForBody, RiseSetOptionsJson, SolarRefHead } from '../api/types'
 import GlyphText from '../components/GlyphText.vue'
 
 /**
- * Risings, settings and meridian transits in four panes: the bodies' paths over the place
+ * Risings, settings and meridian transits in five panes: the bodies' paths over the place
  * played through two days, the events around a moment, those of each local day over a span,
- * and the sunrise-to-sunrise day in Indian units of time.
+ * the sunrise-to-sunrise day in Indian units of time, and the solar time of the place.
  * Choosing a tab sends its query, unless the answer to that very query is already kept: see
  * `RunMode` in `useEndpoint`.
  */
@@ -33,6 +36,7 @@ const TABS = [
   { key: 'day', label: 'Rise / Set', icon: 'weather-sunset-up' },
   { key: 'days', label: 'By Day', icon: 'calendar-range' },
   { key: 'indian', label: 'Indian Day', icon: 'white-balance-sunny' },
+  { key: 'solar', label: 'Solar Time', icon: 'sun-clock' },
 ] as const
 type TabKey = (typeof TABS)[number]['key']
 
@@ -50,6 +54,7 @@ const tab = computed<TabKey>(() => TABS[activeTab.value]!.key)
 const reference = useReferenceStore()
 const prefs = usePreferencesStore()
 const moment = useMomentForm()
+const solarRef = useSolarRef()
 const form = reactive({
   bodies: ['su', 'mo'],
   /** The day pane's disc alignment and refraction, as one number. */
@@ -69,7 +74,7 @@ interface RiseSetResult {
   geo: GeoJson
   bodies: DayTransitsForBody[]
 }
-interface RiseSetsResult {
+interface RiseSetsResult extends SolarRefHead {
   date: unknown
   geo: GeoJson
   days: number
@@ -82,7 +87,8 @@ const dayQuery = useEndpoint<RiseSetResult>('/rise-set')
 const daysQuery = useEndpoint<RiseSetsResult>('/rise-sets')
 const pathsQuery = useEndpoint<TransitEventsResult>('/rise-set-events')
 const indianQuery = useEndpoint<IndianDayResult>('/indian-day')
-const loading = computed(() => ({ paths: pathsQuery, day: dayQuery, days: daysQuery, indian: indianQuery })[tab.value].loading.value)
+const solarQuery = useEndpoint<SolarTimeResult>('/solar-time')
+const loading = computed(() => ({ paths: pathsQuery, day: dayQuery, days: daysQuery, indian: indianQuery, solar: solarQuery })[tab.value].loading.value)
 
 /** The body on show in the By Day pane. */
 const bodyTab = ref(0)
@@ -129,12 +135,17 @@ function submit() {
     indianQuery.run({ ...momentParams(moment), loc: prefs.loc })
     return
   }
+  if (tab.value === 'solar') {
+    solarQuery.run({ ...momentParams(moment), loc: prefs.loc })
+    return
+  }
   const shared = { bodies: form.bodies, ...momentParams(moment), loc: prefs.loc }
   if (tab.value === 'day') {
     dayQuery.run({ ...shared, mode: form.mode })
     return
   }
-  const options = { disc: form.disc, refraction: form.refraction, twilight: form.twilight, hindu: form.hindu ? 1 : undefined }
+  // The days, or the day the paths are drawn round, may start at a crossing of the meridian by the Sun.
+  const options = { disc: form.disc, refraction: form.refraction, twilight: form.twilight, hindu: form.hindu ? 1 : undefined, ref: solarRef.key || undefined }
   if (tab.value === 'days') daysQuery.run({ ...shared, days: form.days, pdays: form.pdays, ...options })
   // The animation is of the Sun and the Moon only, whatever the other panes list.
   else pathsQuery.run({ ...shared, bodies: PATH_BODIES, ...options, interval: form.interval === 'even' ? undefined : form.interval })
@@ -150,7 +161,7 @@ function submit() {
       <b-field v-if="tab === 'day'" label="Mode (disc alignment / refraction)" label-position="on-border">
         <b-numberinput size="is-small" v-model="form.mode" :min="0" :max="7" :controls="false" />
       </b-field>
-      <template v-else-if="tab !== 'indian'">
+      <template v-else-if="tab !== 'indian' && tab !== 'solar'">
         <b-field v-if="tab === 'days'" label="Days" grouped group-multiline>
           <b-field label="Before" label-position="on-border">
             <b-numberinput size="is-small" v-model="form.pdays" :min="0" :step="1" :controls="false" />
@@ -192,6 +203,7 @@ function submit() {
         <b-field>
           <b-checkbox size="is-small" v-model="form.hindu">Hindu rising</b-checkbox>
         </b-field>
+        <SolarRefSelect v-model="solarRef.key" :label="tab === 'days' ? 'Days start at' : 'Day starts at'" />
       </template>
       <RunButton ref="runButton" :loading="loading" @click="submit" />
     </ControlPanel>
@@ -231,7 +243,7 @@ function submit() {
       <b-tab-item :label="TABS[2].label" :icon="TABS[2].icon">
         <InfoNote>Rise, set and meridian transits for each local day, with the altitude range.</InfoNote>
         <ResultPanel :data="daysQuery.data.value" :error="daysQuery.error.value" :loading="daysQuery.loading.value" :last-url="daysQuery.lastUrl.value">
-          <template #summary="{ data: res }">{{ optionsSummary((res as RiseSetsResult).options) }}</template>
+          <template #summary="{ data: res }">{{ optionsSummary((res as RiseSetsResult).options) }}<template v-if="(res as RiseSetsResult).ref"> · days <SolarRefNote :result="(res as RiseSetsResult)" /></template></template>
           <template #default="{ data: res }">
             <b-tabs v-model="bodyTab" size="is-small" :animated="false" class="rise-sets-tabs">
               <b-tab-item v-for="body in (res as RiseSetsResult).bodies" :key="body.key" :label="withBodySymbol(body.key, bodyName(body.key))"><template #header><span><GlyphText :text="withBodySymbol(body.key, bodyName(body.key))" /></span></template>
@@ -258,6 +270,15 @@ function submit() {
         <ResultPanel :data="indianQuery.data.value" :error="indianQuery.error.value" :loading="indianQuery.loading.value" :last-url="indianQuery.lastUrl.value">
           <template #default="{ data: res }">
             <IndianDayTable :result="res as IndianDayResult" />
+          </template>
+        </ResultPanel>
+      </b-tab-item>
+
+      <b-tab-item :label="TABS[4].label" :icon="TABS[4].icon">
+        <InfoNote>The time by the Sun at the place: solar noon, the equation of time, and the day's transits of the Sun and the Moon.</InfoNote>
+        <ResultPanel :data="solarQuery.data.value" :error="solarQuery.error.value" :loading="solarQuery.loading.value" :last-url="solarQuery.lastUrl.value">
+          <template #default="{ data: res }">
+            <SolarTimeTable :result="res as SolarTimeResult" />
           </template>
         </ResultPanel>
       </b-tab-item>

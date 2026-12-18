@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { LEXICON } from '../lib/lexicon'
 import { computed } from 'vue'
 import DegreeValue from './DegreeValue.vue'
 import { ayanamshaLabel } from '../lib/zodiac'
@@ -13,22 +14,12 @@ import type { Angles } from '../api/types'
 const props = defineProps<{
   points: Angles
   /** The ayanamsha of the response, if one was chosen: its name and value in degrees. */
-  ayanamsha?: { name: string; value: number } | null
+  ayanamsha?: { key?: string | null; name?: string; value: number } | null
   title?: string
 }>()
 
-const POINTS: [keyof Angles, string, string][] = [
-  ['ascendant', 'Trop. asc.', 'Tropical ascendant'],
-  ['mc', 'MC', 'Midheaven'],
-  ['ic', 'IC', 'Imum Coeli'],
-  ['armc', 'ARMC', 'Right Ascension of Midheaven'],
-  ['nonagesimal', 'Nonages.', 'Nonagesimal: the highest point of the ecliptic, the equal-house midheaven'],
-  ['vertex', 'Vertex', 'Vertex'],
-  ['equasc', 'Equ. asc.', 'Equatorial ascendant'],
-  ['coasc1', 'Co-asc. 1', 'Co-ascendant 1'],
-  ['coasc2', 'Co-asc. 2', 'Co-ascendant 2'],
-  ['polasc', 'Pol. asc.', 'Polar ascendant'],
-]
+/** The angles listed, in order: each with its short form and what that stands for. */
+const POINTS = (Object.keys(LEXICON.anglesShort) as (keyof typeof LEXICON.anglesShort)[]).map((key) => [key, LEXICON.anglesShort[key], LEXICON.anglesFull[key]] as const)
 
 interface PointItem {
   key: string
@@ -49,7 +40,7 @@ const items = computed<PointItem[]>(() => {
   }))
   const aya = props.ayanamsha
   if (aya && Number.isFinite(aya.value) && typeof props.points.ascendant === 'number') {
-    const name = ayanamshaLabel(aya.name)
+    const name = ayanamshaLabel(aya)
     list.unshift({
       key: 'sidasc',
       label: 'Sid. asc.',

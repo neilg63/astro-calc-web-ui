@@ -6,6 +6,7 @@ let loopShape = 3
 </script>
 
 <script setup lang="ts">
+import { LEXICON } from '../lib/lexicon'
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { formatLongitudeTooltip, signDmsParts } from '../lib/degrees'
 import { useDateFormat } from '../lib/dateFormat'
@@ -282,7 +283,7 @@ const zone = computed(() => {
 // ---- The path ----
 
 type Phase = 'direct' | 'pre' | 'retro' | 'post'
-const PHASE_LABELS: Record<Phase, string> = { direct: 'Direct', pre: 'Direct, in the pre-shadow', retro: 'Retrograde', post: 'Direct, in the post-shadow' }
+const PHASE_LABELS: Record<Phase, string> = LEXICON.motionPhases
 function phaseAt(jd: number): Phase {
   const c = cycle.value
   if (!c) return 'direct'

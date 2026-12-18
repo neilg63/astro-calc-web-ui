@@ -124,7 +124,7 @@ function submit() {
   <b-tabs v-model="activeTab" size="is-small" :animated="false" class="rise-sets-tabs houses-tabs">
     <b-tab-item :label="TABS[0]!.label" :icon="TABS[0]!.icon">
       <ResultPanel :data="data" :error="error" :loading="loading" :last-url="lastUrl">
-        <template #summary>Cusps are {{ applied ? `sidereal (${ayanamshaLabel(applied.name)})` : 'tropical' }}</template>
+        <template #summary>Cusps are {{ applied ? `sidereal (${ayanamshaLabel(applied)})` : 'tropical' }}</template>
         <template #default="{ data: res }">
           <HouseDial :sets="(res as HousesResult).sets" :ascendant="(res as HousesResult).angles.ascendant - shift" :mc="(res as HousesResult).angles.mc - shift" />
         </template>
@@ -132,7 +132,7 @@ function submit() {
     </b-tab-item>
     <b-tab-item :label="TABS[1]!.label" :icon="TABS[1]!.icon">
   <ResultPanel :data="data" :error="error" :loading="loading" :last-url="lastUrl">
-    <template #summary>Cusps are {{ applied ? `sidereal (${ayanamshaLabel(applied.name)})` : 'tropical' }}</template>
+    <template #summary>Cusps are {{ applied ? `sidereal (${ayanamshaLabel(applied)})` : 'tropical' }}</template>
     <template #default="{ data: res }">
       <PointsList :points="(res as HousesResult).angles" :ayanamsha="applied" />
       <AyanamshaList :ayanamshas="applied ? [applied] : []" />
@@ -151,15 +151,15 @@ function submit() {
         <b-table-column v-for="i in HOUSE_COLUMNS" :key="i" :field="`cusp${i}`" :label="`${i}`" v-slot="props">
           <template v-for="cusp in cellCusps(props.row, i)" :key="cusp.number">
             <span v-if="props.row.cusps.length > HOUSE_COLUMNS" class="houses-table-sector" :class="`sector-${cusp.number}`">
-              <DegreeValue :value="cusp.value" mode="dms" tooltip="sign" :prefix="`${cusp.number}/${props.row.cusps.length}`" :ayanamsha="applied ? ayanamshaLabel(applied.name) : null" />
+              <DegreeValue :value="cusp.value" mode="dms" tooltip="sign" :prefix="`${cusp.number}/${props.row.cusps.length}`" :ayanamsha="applied ? ayanamshaLabel(applied) : null" />
             </span>
-            <DegreeValue v-else :value="cusp.value" mode="dms" tooltip="sign" :prefix="`${cusp.number}/${props.row.cusps.length}`" :ayanamsha="applied ? ayanamshaLabel(applied.name) : null" />
+            <DegreeValue v-else :value="cusp.value" mode="dms" tooltip="sign" :prefix="`${cusp.number}/${props.row.cusps.length}`" :ayanamsha="applied ? ayanamshaLabel(applied) : null" />
           </template>
         </b-table-column>
       </b-table>
       <p v-if="fallbacks.length" class="result-summary houses-table-note">
         * Not defined at this latitude:
-        <template v-for="(set, i) in fallbacks" :key="set.system">{{ i ? ', ' : '' }}{{ set.name }} is shown as {{ systemName(set.fallback!) }}</template>
+        <template v-for="(set, i) in fallbacks" :key="set.system">{{ i ? ', ' : '' }}{{ systemName(set.system) }} is shown as {{ systemName(set.fallback!) }}</template>
       </p>
     </template>
   </ResultPanel>

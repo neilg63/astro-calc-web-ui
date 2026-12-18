@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { LEXICON } from '../lib/lexicon'
 import { computed } from 'vue'
 import DegreeValue from './DegreeValue.vue'
 import type { Angles } from '../api/types'
@@ -7,19 +8,8 @@ import type { Angles } from '../api/types'
 /** `paired` spreads the points over the full width, two to a row: the ascendant beside the descendant, the MC beside the IC, and so on. */
 const props = defineProps<{ points: Angles; title?: string; paired?: boolean }>()
 
-const LABELS: [keyof Angles, string][] = [
-  ['ascendant', 'Ascendant'],
-  ['descendant', 'Descendant'],
-  ['mc', 'MC (midheaven)'],
-  ['ic', 'IC'],
-  ['armc', 'ARMC'],
-  ['nonagesimal', 'Nonagesimal (equal-house midheaven)'],
-  ['vertex', 'Vertex'],
-  ['equasc', 'Equatorial ascendant'],
-  ['coasc1', 'Co-ascendant 1'],
-  ['coasc2', 'Co-ascendant 2'],
-  ['polasc', 'Polar ascendant'],
-]
+/** The angles listed, in order, with their names. */
+const LABELS = Object.entries(LEXICON.angles) as [keyof typeof LEXICON.angles, string][]
 
 const rows = computed(() => LABELS.filter(([key]) => typeof props.points[key] === 'number').map(([key, label]) => ({ key, label, value: props.points[key] })))
 /** The same points two to a row, in their listed order. */

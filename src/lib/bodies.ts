@@ -1,3 +1,4 @@
+import { LEXICON } from './lexicon'
 /**
  * Unicode symbols of the bodies and points, by API key. They are shown before a body's
  * abbreviation or name; a body with no entry is shown without one.
@@ -48,7 +49,7 @@ export function withBodySymbol(key: string, label: string = key): string {
 }
 
 /** Names astrologers use for bodies the API lists under another name. */
-export const BODY_ALIASES: Record<string, string> = { ra: 'Rahu', ke: 'Ketu' }
+export const BODY_ALIASES: Record<string, string> = LEXICON.bodyAliases
 
 /** A body's full name, with the astrologers' name first where it has one: `Ketu / South Node`. */
 export function bodyFullName(key: string, name: string): string {

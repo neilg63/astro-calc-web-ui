@@ -38,7 +38,7 @@ function submit() {
   <ResultPanel :data="data" :error="error" :loading="loading" :last-url="lastUrl">
     <template #default="{ data: res }">
       <b-table :data="orderAyanamshas((res as AyanamshaResult).ayanamshas)" striped narrowed>
-        <b-table-column field="name" label="Ayanamsha" v-slot="props">{{ ayanamshaLabel(props.row.name) }}</b-table-column>
+        <b-table-column field="name" label="Ayanamsha" v-slot="props">{{ ayanamshaLabel(props.row) }}</b-table-column>
         <b-table-column field="value" label="DMS" numeric v-slot="props">{{ formatSignedDms(props.row.value) }}</b-table-column>
         <b-table-column field="value" label="Degrees" numeric v-slot="props">{{ props.row.value.toFixed(5) }}</b-table-column>
       </b-table>

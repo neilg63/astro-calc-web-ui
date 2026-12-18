@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { dayKindName } from '../lib/lexicon'
 import { computed } from 'vue'
 import UtcTime from './UtcTime.vue'
 import { useTimeBasis } from '../lib/timeBasis'
@@ -34,12 +35,6 @@ export interface IndianDayResult {
 
 const props = defineProps<{ result: IndianDayResult }>()
 
-/** The API's day kinds in plain words; an unknown kind shows as it came. */
-const KIND_LABELS: Record<string, string> = {
-  Normal: 'Ordinary day (the Sun rises and sets)',
-  PolarDay: 'Midnight sun (no sunrise or sunset; bounded by lower meridian transits)',
-  PolarNight: 'Polar night (no sunrise or sunset; bounded by upper meridian transits)',
-}
 
 /** One Indian time unit in the table: its name, value and the tooltip explaining it. */
 interface UnitPart {
@@ -120,7 +115,7 @@ const rows = computed<DayRow[]>(() => {
       separator: '/',
     },
     row('Progress', formatPercent(res.progress), res.progress * res.day_length),
-    row('Kind', `${res.is_day_time ? 'Daytime' : 'Nighttime'} / ${KIND_LABELS[res.kind] ?? res.kind}`),
+    row('Kind', `${res.is_day_time ? 'Daytime' : 'Nighttime'} / ${dayKindName(res.kind)}`),
     ...bounds,
     row('Day length (days)', round(res.day_length, 5), res.day_length),
     row('Daylight length (days)', round(res.daylight_length, 5), res.daylight_length),

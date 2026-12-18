@@ -8,6 +8,7 @@ import { momentParams, useMomentForm } from '../lib/queryForms'
 import { usePreferencesStore } from '../stores/preferences'
 import { useReferenceStore } from '../stores/reference'
 import { ayanamshaLabel } from '../lib/zodiac'
+import { lotName, nakshatraName, pointLabel, weekdayName } from '../lib/lexicon'
 import { formatPercent, round } from '../lib/format'
 import MomentFields from '../components/MomentFields.vue'
 import LocationFields from '../components/LocationFields.vue'
@@ -56,20 +57,18 @@ const DEFAULT_AYANAMSHA = 'tc'
 const form = reactive({ aya: prefs.ayanamshas[0] ?? DEFAULT_AYANAMSHA })
 const lotsAya = useAyanamshaKey()
 
-/** A named sidereal longitude: a special lagna or a sphuta. */
+/** A sidereal longitude known by its key: a special lagna or a sphuta. Named by `pointLabel`. */
 interface SphutaPoint {
   key: string
-  name: string
   lng: number
   /** Yogi and avayogi only: the nakshatra the point falls in, and its lord. */
-  nakshatra?: { num: number; name: string; lord: string }
+  nakshatra?: { num: number; lord: string }
   lord?: string
 }
 
 /** An upagraha: the sidereal ascendant at a moment within its lord's eighth of the day or night. */
 interface Upagraha {
   key: string
-  name: string
   lord: string
   /** Which of the eight parts, 1 to 8. */
   part: number
@@ -115,14 +114,14 @@ interface LotsResult {
   /** Whether the Sun is up: the lots of a night are cast the other way round. */
   is_day_time: boolean
   ascendant: number
-  lots: { key: string; name: string; lng: number }[]
+  lots: { key: string; lng: number }[]
 }
 
 const lotsQuery = useEndpoint<LotsResult>('/greek-lots')
 const loading = computed(() => (tab.value === 'sphutas' ? sphutasLoading.value : lotsQuery.loading.value))
 
 /** The ayanamsha of the lots on screen, or null when they are tropical. */
-const lotsZodiac = computed(() => (lotsQuery.data.value?.sidereal ? ayanamshaLabel(lotsQuery.data.value.ayanamsha?.name) : null))
+const lotsZodiac = computed(() => (lotsQuery.data.value?.sidereal ? ayanamshaLabel(lotsQuery.data.value.ayanamsha) : null))
 
 /** Names each row by its lot: `lot-fortune`, `lot-sex_female`. */
 function lotRowClass(row: { key: string }): string {
@@ -134,7 +133,6 @@ const runButton = ref<InstanceType<typeof RunButton> | null>(null)
 // Choosing a tab shows the kept answer, or asks where there is none.
 watch(activeTab, () => runButton.value?.send('kept'), { flush: 'post' })
 
-const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 
 /** Names each row by its point: `sphuta-gulika`, `sphuta-sri_lagna`, `sphuta-bhrgu_bindu`. */
 function rowClass(row: { key: string }): string {
@@ -154,7 +152,7 @@ function submit() {
       <b-field v-if="tab === 'sphutas'" grouped group-multiline>
         <b-field class="ayanamsha-select" label="Ayanamsha" label-position="on-border">
           <b-select v-model="form.aya" size="is-small">
-            <option v-for="a in reference.ayanamshas" :key="a.key" :value="a.key">{{ ayanamshaLabel(a.name) }}</option>
+            <option v-for="a in reference.ayanamshas" :key="a.key" :value="a.key">{{ ayanamshaLabel(a) }}</option>
           </b-select>
         </b-field>
       </b-field>
@@ -169,11 +167,11 @@ function submit() {
         <ResultPanel :data="data" :error="error" :loading="sphutasLoading" :last-url="lastUrl">
           <template #summary="{ data: res }">
             {{ (res as SphutasResult).ps === 'topo' ? 'topocentric' : 'geocentric' }} ·
-            sidereal ({{ ayanamshaLabel((res as SphutasResult).ayanamsha.name) }}, {{ round((res as SphutasResult).ayanamsha.value, 4) }}°)
+            sidereal ({{ ayanamshaLabel((res as SphutasResult).ayanamsha) }}, {{ round((res as SphutasResult).ayanamsha.value, 4) }}°)
           </template>
           <template #default="{ data: res }">
             <p class="sphutas-day mb-2">
-              <strong>{{ WEEKDAYS[(res as SphutasResult).day.weekday] }}</strong>,
+              <strong>{{ weekdayName((res as SphutasResult).day.weekday) }}</strong>,
               {{ (res as SphutasResult).day.is_day_time ? 'daytime' : 'night-time' }} ·
               sunrise <UtcTime :value="(res as SphutasResult).day.rise" /> ·
               {{ formatPercent((res as SphutasResult).day.progress) }} of the day elapsed ·
@@ -191,29 +189,29 @@ function submit() {
 
             <div class="sphutas-tables">
               <b-table class="sphutas-table" :data="(res as SphutasResult).upagrahas" :row-class="rowClass" striped narrowed>
-                <b-table-column field="name" label="Upagraha" v-slot="props"><span :title="props.row.key">{{ props.row.name }}</span></b-table-column>
+                <b-table-column field="key" label="Upagraha" v-slot="props"><span :title="props.row.key">{{ pointLabel(props.row.key) }}</span></b-table-column>
                 <b-table-column field="lord" label="Lord" v-slot="props"><BodyKey :value="props.row.lord" /></b-table-column>
                 <b-table-column field="part" label="Part" numeric v-slot="props">{{ props.row.part }}</b-table-column>
                 <b-table-column field="date" label="At" v-slot="props"><UtcTime :value="props.row.date" /></b-table-column>
                 <b-table-column field="lng" label="Longitude" v-slot="props">
-                  <DegreeValue :value="props.row.lng" :ayanamsha="ayanamshaLabel((res as SphutasResult).ayanamsha.name)" />
+                  <DegreeValue :value="props.row.lng" :ayanamsha="ayanamshaLabel((res as SphutasResult).ayanamsha)" />
                 </b-table-column>
               </b-table>
 
               <b-table class="sphutas-table" :data="(res as SphutasResult).lagnas" :row-class="rowClass" striped narrowed>
-                <b-table-column field="name" label="Special lagna" v-slot="props"><span :title="props.row.key">{{ props.row.name }}</span></b-table-column>
+                <b-table-column field="key" label="Special lagna" v-slot="props"><span :title="props.row.key">{{ pointLabel(props.row.key) }}</span></b-table-column>
                 <b-table-column field="lng" label="Longitude" v-slot="props">
-                  <DegreeValue :value="props.row.lng" :ayanamsha="ayanamshaLabel((res as SphutasResult).ayanamsha.name)" />
+                  <DegreeValue :value="props.row.lng" :ayanamsha="ayanamshaLabel((res as SphutasResult).ayanamsha)" />
                 </b-table-column>
               </b-table>
 
               <b-table class="sphutas-table" :data="(res as SphutasResult).sphutas" :row-class="rowClass" striped narrowed>
-                <b-table-column field="name" label="Sphuta" v-slot="props"><span :title="props.row.key">{{ props.row.name }}</span></b-table-column>
+                <b-table-column field="key" label="Sphuta" v-slot="props"><span :title="props.row.key">{{ pointLabel(props.row.key) }}</span></b-table-column>
                 <b-table-column field="lng" label="Longitude" v-slot="props">
-                  <DegreeValue :value="props.row.lng" :ayanamsha="ayanamshaLabel((res as SphutasResult).ayanamsha.name)" />
+                  <DegreeValue :value="props.row.lng" :ayanamsha="ayanamshaLabel((res as SphutasResult).ayanamsha)" />
                 </b-table-column>
                 <b-table-column field="nakshatra" label="Nakshatra" v-slot="props">
-                  <template v-if="props.row.nakshatra">{{ props.row.nakshatra.name }} · <BodyKey :value="props.row.nakshatra.lord" /></template>
+                  <template v-if="props.row.nakshatra">{{ nakshatraName(props.row.nakshatra.num) }} · <BodyKey :value="props.row.nakshatra.lord" /></template>
                 </b-table-column>
               </b-table>
             </div>
@@ -232,7 +230,7 @@ function submit() {
           <template #default="{ data: res }">
             <div class="sphutas-tables">
               <b-table class="sphutas-table lots-table" :data="(res as LotsResult).lots" :row-class="lotRowClass" striped narrowed>
-                <b-table-column field="name" label="Lot" v-slot="props"><span :title="props.row.key">{{ props.row.name }}</span></b-table-column>
+                <b-table-column field="key" label="Lot" v-slot="props"><span :title="props.row.key">{{ lotName(props.row.key) }}</span></b-table-column>
                 <b-table-column field="lng" label="Longitude" v-slot="props">
                   <DegreeValue :value="props.row.lng" :ayanamsha="lotsZodiac" />
                 </b-table-column>

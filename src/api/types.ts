@@ -8,6 +8,13 @@ export interface Moment {
   unix?: number | null
 }
 
+/** What `ref=mc` or `ref=ic` adds to an answer: the crossing it starts from is its `date`. */
+export interface SolarRefHead {
+  ref?: 'mc' | 'ic'
+  /** The next such crossing: the answer is the same for any moment before it. */
+  next_ref_date?: Moment
+}
+
 export interface GeoJson {
   lat: number
   lng: number
@@ -29,7 +36,8 @@ export interface StarRef {
 
 export interface AyanamshaValue {
   key: string | null
-  name: string
+  /** Older versions of the API only: the lexicon names an ayanamsha by its key. */
+  name?: string
   value: number
 }
 
@@ -68,7 +76,6 @@ export interface AspectMatch {
 
 export interface HouseSet {
   system: string
-  name: string
   cusps: number[]
   fallback: string | null
 }
@@ -164,10 +171,10 @@ export interface MoonPhaseEntry {
 /** A tithi of `/tithis`: 1 to 30 from the new moon. */
 export interface TithiInfo {
   num: number
-  paksha: 'Shukla' | 'Krishna'
+  /** `shukla` or `krishna`; capitalised by older versions of the API. */
+  paksha: string
   /** The day within the paksha, 1 to 15. */
   day: number
-  name: string
   /**
    * The phase in force as it begins, 1 (from the new moon) to 4 (from the last quarter).
    * Versions of the API without `phase_offset` gave it only where one begins, null elsewhere.
@@ -180,7 +187,9 @@ export interface TithiInfo {
 /** A karana of `/tithis`: 1 to 60 from the new moon, half a tithi. */
 export interface KaranaInfo {
   num: number
-  name: string
+  /** Such as `vishti`. Older versions of the API gave `name` instead. */
+  key?: string
+  name?: string
   tithi: number
   half: 1 | 2
   /** The phase in force as it begins, 1 to 4; null in versions of the API without `phase_offset` unless one begins then. */
@@ -204,7 +213,6 @@ export interface NakshatraEntry {
   lng: number
   /** 1 (Ashwini) to 27 (Revati). */
   num: number
-  name: string
   pada: number
   /** The ruling body's key, in Vimshottari order. */
   lord: string
@@ -223,7 +231,6 @@ export interface NakshatraEntry {
 export interface NakshatraStep {
   /** 1 (Ashwini) to 27 (Revati). */
   num: number
-  name: string
   /** The ruling body's key, in Vimshottari order. */
   lord: string
   /** The moment the body enters it, as a Julian Day; null if not found for the one in force. */

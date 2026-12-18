@@ -8,7 +8,9 @@ import { useRoute, useRouter } from 'vue-router'
 import { withBodySymbol } from '../lib/bodies'
 import { useEndpoint } from '../api/useEndpoint'
 import { useReferenceStore } from '../stores/reference'
-import { historicParams, momentParams, useHistoricForm, useMomentForm } from '../lib/queryForms'
+import { historicParams, momentParams, useHistoricForm, useMomentForm, useSolarRef } from '../lib/queryForms'
+import SolarRefSelect from '../components/SolarRefSelect.vue'
+import SolarRefNote from '../components/SolarRefNote.vue'
 import { usePreferencesStore } from '../stores/preferences'
 import { TRANSPOSED_BODY_KEYS, type TransposedPerspective } from '../lib/transposed'
 import MomentFields from '../components/MomentFields.vue'
@@ -21,7 +23,7 @@ import PointsList from '../components/PointsList.vue'
 import PointsTable from '../components/PointsTable.vue'
 import UtcTime from '../components/UtcTime.vue'
 import { round } from '../lib/format'
-import type { RiseSetDay, TransposedHead, TransposedPosition, TransposedTransitsForBody } from '../api/types'
+import type { RiseSetDay, SolarRefHead, TransposedHead, TransposedPosition, TransposedTransitsForBody } from '../api/types'
 import GlyphText from '../components/GlyphText.vue'
 
 /**
@@ -64,12 +66,14 @@ const form = reactive({
 interface TransposedPositionsResult extends TransposedHead {
   bodies: TransposedPosition[]
 }
-interface TransposedTransitsResult extends TransposedHead {
+interface TransposedTransitsResult extends TransposedHead, SolarRefHead {
   days: number
   pdays: number
   horizon_alt: number
   bodies: TransposedTransitsForBody[]
 }
+
+const solarRef = useSolarRef()
 
 const positionsQuery = useEndpoint<TransposedPositionsResult>('/transposed-positions')
 const transitsQuery = useEndpoint<TransposedTransitsResult>('/transposed-transits')
@@ -109,7 +113,7 @@ function submit() {
     ps: form.ps,
   }
   if (tab.value === 'positions') positionsQuery.run(shared)
-  else transitsQuery.run({ ...shared, days: form.days, pdays: form.pdays })
+  else transitsQuery.run({ ...shared, days: form.days, pdays: form.pdays, ref: solarRef.key || undefined })
 }
 </script>
 
@@ -136,6 +140,7 @@ function submit() {
         <b-field label="After" label-position="on-border">
           <b-numberinput size="is-small" v-model="form.days" :min="0" :step="1" :controls="false" />
         </b-field>
+        <SolarRefSelect v-model="solarRef.key" label="Days start at" />
       </b-field>
       <RunButton ref="runButton" :loading="loading" @click="submit" />
     </ControlPanel>
@@ -176,6 +181,7 @@ function submit() {
           <template #summary="{ data: res }">
             {{ (res as TransposedTransitsResult).ps }} · positions of <UtcTime :value="(res as TransposedTransitsResult).historic_date" /> ·
             horizon: {{ round((res as TransposedTransitsResult).horizon_alt, 2) }}°
+            <template v-if="(res as TransposedTransitsResult).ref"> · days <SolarRefNote :result="(res as TransposedTransitsResult)" /></template>
           </template>
           <template #default="{ data: res }">
             <b-tabs v-model="bodyTab" size="is-small" :animated="false" class="rise-sets-tabs">

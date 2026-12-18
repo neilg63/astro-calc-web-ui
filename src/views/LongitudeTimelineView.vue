@@ -115,7 +115,7 @@ const summary = computed(() => {
   const res = data.value as TimelineResult | null
   if (!res) return ''
   const ayanamsha = res.sidereal ? res.ayanamshas[0] : undefined
-  const zodiac = ayanamsha ? `sidereal (${ayanamshaLabel(ayanamsha.name)}, ${round(ayanamsha.value, 4)}°)` : 'tropical'
+  const zodiac = ayanamsha ? `sidereal (${ayanamshaLabel(ayanamsha)}, ${round(ayanamsha.value, 4)}°)` : 'tropical'
   return `${res.ps} · ${zodiac} · ${rows.value.length} samples`
 })
 </script>

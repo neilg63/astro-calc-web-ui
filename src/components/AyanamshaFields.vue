@@ -42,7 +42,7 @@ const sidereal = computed({
     <div class="ayanamsha-fields-row">
       <b-select v-model="selected" size="is-small">
         <option value="">{{ emptyLabel ?? 'Tropical' }}</option>
-        <option v-for="a in reference.ayanamshas" :key="a.key" :value="a.key">{{ ayanamshaLabel(a.name) }}</option>
+        <option v-for="a in reference.ayanamshas" :key="a.key" :value="a.key">{{ ayanamshaLabel(a) }}</option>
       </b-select>
       <b-tooltip v-if="showSidereal && selected" label="Show sidereal longitudes" position="is-top" class="ayanamsha-fields-sidereal">
         <b-checkbox size="is-small" v-model="sidereal">Sidereal</b-checkbox>

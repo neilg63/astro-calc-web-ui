@@ -1,4 +1,5 @@
 import type { ComputedRef, InjectionKey } from 'vue'
+import { LEXICON } from './lexicon'
 
 /** The observer's position: the API's `ps` parameter. */
 export type PerspectiveKey = 'geo' | 'topo' | 'local' | 'helio' | 'seleno' | 'hermeo' | 'cythero' | 'areo' | 'jovi' | 'crono' | 'bary'
@@ -18,17 +19,17 @@ export interface PerspectiveOption {
 
 /** Topocentric comes first: it is the default wherever an endpoint accepts it. */
 export const PERSPECTIVES: PerspectiveOption[] = [
-  { key: 'topo', name: 'Topocentric', observer: "A place on the Earth's surface", earth: true, needsLocation: true },
-  { key: 'geo', name: 'Geocentric', observer: 'Centre of the Earth', earth: true, needsLocation: false },
-  { key: 'local', name: 'Local space (horizon)', observer: 'A place on the Earth, with azimuth from north and altitude', earth: true, needsLocation: true },
-  { key: 'helio', name: 'Heliocentric', observer: 'Centre of the Sun', earth: false, needsLocation: false, centre: 'su' },
-  { key: 'seleno', name: 'Selenocentric', observer: 'Centre of the Moon', earth: false, needsLocation: false, centre: 'mo' },
-  { key: 'hermeo', name: 'Hermeocentric', observer: 'Centre of Mercury', earth: false, needsLocation: false, centre: 'me' },
-  { key: 'cythero', name: 'Cytherocentric', observer: 'Centre of Venus', earth: false, needsLocation: false, centre: 've' },
-  { key: 'areo', name: 'Areocentric', observer: 'Centre of Mars', earth: false, needsLocation: false, centre: 'ma' },
-  { key: 'jovi', name: 'Jovicentric', observer: 'Centre of Jupiter', earth: false, needsLocation: false, centre: 'ju' },
-  { key: 'crono', name: 'Cronocentric', observer: 'Centre of Saturn', earth: false, needsLocation: false, centre: 'sa' },
-  { key: 'bary', name: 'Barycentric', observer: 'Centre of mass of the solar system', earth: false, needsLocation: false },
+  { key: 'topo', name: LEXICON.perspectives.topo, observer: LEXICON.perspectiveObservers.topo, earth: true, needsLocation: true },
+  { key: 'geo', name: LEXICON.perspectives.geo, observer: LEXICON.perspectiveObservers.geo, earth: true, needsLocation: false },
+  { key: 'local', name: LEXICON.perspectives.local, observer: LEXICON.perspectiveObservers.local, earth: true, needsLocation: true },
+  { key: 'helio', name: LEXICON.perspectives.helio, observer: LEXICON.perspectiveObservers.helio, earth: false, needsLocation: false, centre: 'su' },
+  { key: 'seleno', name: LEXICON.perspectives.seleno, observer: LEXICON.perspectiveObservers.seleno, earth: false, needsLocation: false, centre: 'mo' },
+  { key: 'hermeo', name: LEXICON.perspectives.hermeo, observer: LEXICON.perspectiveObservers.hermeo, earth: false, needsLocation: false, centre: 'me' },
+  { key: 'cythero', name: LEXICON.perspectives.cythero, observer: LEXICON.perspectiveObservers.cythero, earth: false, needsLocation: false, centre: 've' },
+  { key: 'areo', name: LEXICON.perspectives.areo, observer: LEXICON.perspectiveObservers.areo, earth: false, needsLocation: false, centre: 'ma' },
+  { key: 'jovi', name: LEXICON.perspectives.jovi, observer: LEXICON.perspectiveObservers.jovi, earth: false, needsLocation: false, centre: 'ju' },
+  { key: 'crono', name: LEXICON.perspectives.crono, observer: LEXICON.perspectiveObservers.crono, earth: false, needsLocation: false, centre: 'sa' },
+  { key: 'bary', name: LEXICON.perspectives.bary, observer: LEXICON.perspectiveObservers.bary, earth: false, needsLocation: false },
 ]
 
 /** The perspectives with an observer on the Earth, for endpoints that need horizontal coordinates. */

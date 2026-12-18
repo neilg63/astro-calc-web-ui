@@ -9,7 +9,9 @@ import PerDaySelect from '../components/PerDaySelect.vue'
 import { computed, reactive, ref, watch } from 'vue'
 import { useEndpoint } from '../api/useEndpoint'
 import { CORE_BODY_KEYS, useReferenceStore } from '../stores/reference'
-import { ayanamshaApplies, hourStartParams, sampleIndexAt, useAyanamshaChoice, useMomentForm, useViewForm, viewParams } from '../lib/queryForms'
+import { ayanamshaApplies, sampleIndexAt, spanStartParams, useAyanamshaChoice, useMomentForm, useSolarRef, useViewForm, viewLocation, viewParams } from '../lib/queryForms'
+import SolarRefSelect from '../components/SolarRefSelect.vue'
+import SolarRefNote from '../components/SolarRefNote.vue'
 import MomentFields from '../components/MomentFields.vue'
 import ViewFields from '../components/ViewFields.vue'
 import AyanamshaFields from '../components/AyanamshaFields.vue'
@@ -21,7 +23,7 @@ import DegreeValue from '../components/DegreeValue.vue'
 import TimelineWheel from '../components/TimelineWheel.vue'
 import { isTerrestrial, observableBodies } from '../lib/perspectives'
 import { coordColumns, round } from '../lib/format'
-import type { AyanamshaValue, GeoJson } from '../api/types'
+import type { AyanamshaValue, GeoJson, SolarRefHead } from '../api/types'
 import GlyphText from '../components/GlyphText.vue'
 
 const reference = useReferenceStore()
@@ -31,6 +33,9 @@ const view = useViewForm()
 const aya = useAyanamshaChoice(() => view.ps)
 const bodies = reactive({ keys: [...CORE_BODY_KEYS] })
 const span = reactive({ unit: 'days' as 'days' | 'years', amount: 15, pd: 2 })
+// The Sun crosses the meridian of a place on the Earth: there is no such start from another centre.
+const solarRef = useSolarRef()
+const refKey = computed(() => (ayanamshaApplies(view.ps) ? solarRef.key : ''))
 
 interface TimelineItem {
   lng: number
@@ -47,7 +52,7 @@ interface TimelineBody {
   items: TimelineItem[]
 }
 
-interface TimelineResult {
+interface TimelineResult extends SolarRefHead {
   date: unknown
   geo: GeoJson
   cs: string
@@ -84,12 +89,14 @@ const referenceJd = computed(() => {
 })
 
 function submit() {
-  const start = hourStartParams(moment)
+  const start = spanStartParams(moment, refKey.value)
   refTime.value = start.reference
   run({
     bodies: observableBodies(bodies.keys, view.ps),
     ...start.params,
     ...viewParams(view),
+    // A crossing of the meridian is that of a place.
+    loc: viewLocation(view, refKey.value !== ''),
     aya: aya.value.aya,
     sid: aya.value.sid ? 1 : undefined,
     pd: span.pd,
@@ -121,6 +128,7 @@ const perPage = usePerPage()
         <b-numberinput size="is-small" v-model="span.amount" :min="0" :controls="false" />
       </b-field>
       <PerDaySelect v-model="span.pd" />
+      <SolarRefSelect v-if="ayanamshaApplies(view.ps)" v-model="solarRef.key" />
     </b-field>
     <RunButton :loading="loading" @click="submit" />
   </ControlPanel>
@@ -128,7 +136,7 @@ const perPage = usePerPage()
   <InfoNote>A series of positions over time, sampled a set number of times a day over a span of days or years.</InfoNote>
 
   <ResultPanel :data="data" :error="error" :loading="loading" :last-url="lastUrl">
-    <template v-if="refTime !== null" #summary>Reference time <UtcTime :value="refTime" /> · samples from the top of that hour (UTC)</template>
+    <template v-if="refTime !== null" #summary="{ data: res }">Reference time <UtcTime :value="refTime" /> · samples <SolarRefNote v-if="(res as TimelineResult).ref" :result="(res as TimelineResult)" /><template v-else>from the top of that hour (UTC)</template></template>
     <template #default>
       <AyanamshaList :ayanamshas="(data as TimelineResult).ayanamshas" />
       <b-tabs v-model="activeTab" size="is-small" :animated="false" class="rise-sets-tabs">

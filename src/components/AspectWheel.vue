@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { LEXICON } from '../lib/lexicon'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { AspectMatch } from '../api/types'
 import { aspectName } from '../lib/aspects'
@@ -28,12 +29,7 @@ const props = defineProps<{
 }>()
 
 type Kind = 'conjunction' | 'soft' | 'hard' | 'minor'
-const KINDS: { kind: Kind; label: string }[] = [
-  { kind: 'conjunction', label: 'Conjunction' },
-  { kind: 'soft', label: 'Trine / sextile (soft)' },
-  { kind: 'hard', label: 'Square / opposition (hard)' },
-  { kind: 'minor', label: 'Other aspects' },
-]
+const KINDS: { kind: Kind; label: string }[] = (['conjunction', 'soft', 'hard', 'minor'] as const).map((kind) => ({ kind, label: LEXICON.aspectKinds[kind] }))
 
 function kindOf(angle: number): Kind {
   if (angle === 0) return 'conjunction'

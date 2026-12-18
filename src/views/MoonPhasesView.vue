@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { karanaName, pakshaName, tithiDayName } from '../lib/lexicon'
 import InfoNote from '../components/InfoNote.vue'
 import ControlPanel from '../components/ControlPanel.vue'
 import RunButton from '../components/RunButton.vue'
@@ -182,9 +183,14 @@ function rowClass(row: Row): string {
   return `paksha-${paksha(tithiNum(row))}${phase}${row.current ? ' is-current' : ''}`
 }
 
+/** A karana's name, by its key; an older API's own name where it gives no key. */
+function karanaLabel(k: { key?: string; name?: string }): string {
+  return karanaName(k.key ?? k.name ?? '')
+}
+
 /** A tithi's full name, such as "Shukla Dwadashi"; Purnima and Amavasya stand alone. */
 function tithiName(t: TithiInfo): string {
-  return t.day === 15 ? t.name : `${t.paksha} ${t.name}`
+  return t.day === 15 ? tithiDayName(t.num) : `${pakshaName(t.paksha)} ${tithiDayName(t.num)}`
 }
 
 // ---- The cycle ----
@@ -333,13 +339,13 @@ function submit() {
           <template #default="{ data: res }">
             <p class="tithi-now mb-2">
               <strong>{{ tithiName((res as TithisResult).tithi) }}</strong> (tithi {{ (res as TithisResult).tithi.num }}),
-              karana {{ (res as TithisResult).karana.name }} ·
+              karana {{ karanaLabel((res as TithisResult).karana) }} ·
               elongation {{ round((res as TithisResult).elongation, 2) }}°, speed {{ round((res as TithisResult).elongation_speed, 4) }}°/day
             </p>
             <b-table class="tithis-table" :data="rows" :row-class="rowClass" striped narrowed>
               <b-table-column field="num" label="#" numeric v-slot="props">{{ props.row.num }}</b-table-column>
               <b-table-column field="name" :label="showsKaranas ? 'Karana' : 'Tithi'" v-slot="props">
-                <span class="tithi-name">{{ props.row.name }}</span>
+                <span class="tithi-name">{{ showsKaranas ? karanaLabel(props.row) : tithiDayName(props.row.num) }}</span>
               </b-table-column>
               <b-table-column field="tithi" label="Tithi" numeric :visible="showsKaranas" v-slot="props">{{ props.row.tithi }}</b-table-column>
               <b-table-column field="half" label="Half" numeric :visible="showsKaranas" v-slot="props">{{ props.row.half }}</b-table-column>
