@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { LEXICON } from '../lib/lexicon'
 import ControlPanel from '../components/ControlPanel.vue'
 import RunButton from '../components/RunButton.vue'
 import { computed, nextTick, reactive, ref, watch } from 'vue'
@@ -168,8 +169,8 @@ function submit() {
       <ResultPanel :data="data" :error="error" :loading="loading" :last-url="lastUrl">
         <template #summary>The ascendant and the other points of the moment and place. They are tropical, whatever zodiac the cusps are in.</template>
         <template #default="{ data: res }">
-          <p class="title is-4 houses-ascendant"><DegreeValue :value="(res as HousesResult).angles.ascendant" :ayanamsha="null" /></p>
-          <PointsTable :points="(res as HousesResult).angles" />
+          <p class="title is-4 houses-ascendant"><span class="houses-ascendant-label">{{ LEXICON.angles.ascendant }}</span> <DegreeValue :value="(res as HousesResult).angles.ascendant" :ayanamsha="null" /></p>
+          <PointsTable :points="(res as HousesResult).angles" :omit="['ascendant']" paired />
         </template>
       </ResultPanel>
     </b-tab-item>

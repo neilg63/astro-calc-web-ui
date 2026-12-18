@@ -6,12 +6,13 @@ import type { Angles } from '../api/types'
 
 /** The chart points of a moment and place (`points` in the API): the ascendant and its relatives. */
 /** `paired` spreads the points over the full width, two to a row: the ascendant beside the descendant, the MC beside the IC, and so on. */
-const props = defineProps<{ points: Angles; title?: string; paired?: boolean }>()
+/** `omit` leaves out points shown elsewhere on the page, by key. */
+const props = defineProps<{ points: Angles; title?: string; paired?: boolean; omit?: string[] }>()
 
 /** The angles listed, in order, with their names. */
 const LABELS = Object.entries(LEXICON.angles) as [keyof typeof LEXICON.angles, string][]
 
-const rows = computed(() => LABELS.filter(([key]) => typeof props.points[key] === 'number').map(([key, label]) => ({ key, label, value: props.points[key] })))
+const rows = computed(() => LABELS.filter(([key]) => typeof props.points[key] === 'number' && !props.omit?.includes(key)).map(([key, label]) => ({ key, label, value: props.points[key] })))
 /** The same points two to a row, in their listed order. */
 const pairs = computed(() => {
   const list = rows.value
