@@ -15,6 +15,8 @@ import SolarTimeTable, { type SolarTimeResult } from '../components/SolarTimeTab
 import MomentFields from '../components/MomentFields.vue'
 import LocationFields from '../components/LocationFields.vue'
 import BodySelect from '../components/BodySelect.vue'
+import { initialBodies } from '../lib/bodySets'
+import type { BodySetKey } from '../stores/preferences'
 import UtcTime from '../components/UtcTime.vue'
 import ResultPanel from '../components/ResultPanel.vue'
 import TransitPaths, { type TransitEventsResult } from '../components/TransitPaths.vue'
@@ -55,8 +57,11 @@ const reference = useReferenceStore()
 const prefs = usePreferencesStore()
 const moment = useMomentForm()
 const solarRef = useSolarRef()
+/** The tables start with the classic seven, and offer no set with the lunar nodes. */
+const RISE_SET_BODIES = ['su', 'mo', 'me', 've', 'ma', 'ju', 'sa']
+const RISE_SET_SETS: BodySetKey[] = ['lights', 'classic', 'extended']
 const form = reactive({
-  bodies: ['su', 'mo'],
+  bodies: initialBodies('rise_set', RISE_SET_BODIES),
   /** The day pane's disc alignment and refraction, as one number. */
   mode: 0,
   days: 8,
@@ -155,7 +160,7 @@ function submit() {
 <template>
   <section class="view-page view-rise-set">
     <ControlPanel>
-      <BodySelect v-if="tab === 'day' || tab === 'days'" v-model="form.bodies" />
+      <BodySelect v-if="tab === 'day' || tab === 'days'" v-model="form.bodies" view="rise_set" :sets="RISE_SET_SETS" />
       <MomentFields :form="moment" />
       <LocationFields />
       <b-field v-if="tab === 'day'" label="Mode (disc alignment / refraction)" label-position="on-border">

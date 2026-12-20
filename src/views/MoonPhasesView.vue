@@ -6,7 +6,7 @@ import RunButton from '../components/RunButton.vue'
 import { computed, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useEndpoint } from '../api/useEndpoint'
-import { momentParams, rangeEndParams, useMomentForm, useRangeEndForm } from '../lib/queryForms'
+import { momentParams, rangeEndParams, scaleParams, useMomentForm, useRangeEndForm } from '../lib/queryForms'
 import { currentJulianDay, dateTimeStringToJul } from '../lib/julian-date'
 import MomentFields from '../components/MomentFields.vue'
 import RangeEndFields from '../components/RangeEndFields.vue'
@@ -237,7 +237,8 @@ function submitPhases() {
   const openEnded = Object.keys(end).length === 0
   // A span in days is counted from the start, which is now earlier.
   if (typeof end.days === 'number') end.days += LOOKBACK_DAYS
-  const place = { ps: opts.ps, loc: opts.ps === 'topo' ? prefs.loc : undefined }
+  // The Julian Days sent are worked out from the moment, so they are in its time scale.
+  const place = { ps: opts.ps, loc: opts.ps === 'topo' ? prefs.loc : undefined, ...scaleParams(moment) }
   listedPhases.value = { jd: at, num: openEnded ? opts.phases : null }
   phasesQuery.run({ jd: jd6(at - LOOKBACK_DAYS), ...end, num: opts.phases + LOOKBACK_PHASES, ...place })
   runAtMoment({ jd: jd6(at), num: 1, ...place })
@@ -253,7 +254,7 @@ function submitTithis(karanas: boolean) {
 
 function submitCycle() {
   // From the start of the hour, so that the same answers serve until the next one.
-  const span = { jd: jd6(Math.floor(momentJd() * 24) / 24), days: CYCLE_DAYS }
+  const span = { jd: jd6(Math.floor(momentJd() * 24) / 24), days: CYCLE_DAYS, ...scaleParams(moment) }
   const pair = { ...span, bodies: 'su,mo', loc: prefs.loc }
   skyQuery.run({ ...pair, cs: 'hor', ps: 'topo', pd: SKY_PER_DAY })
   zodiacQuery.run({ ...pair, cs: 'ecl', ps: 'geo', pd: ZODIAC_PER_DAY })

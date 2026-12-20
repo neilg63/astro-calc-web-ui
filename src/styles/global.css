@@ -1053,6 +1053,62 @@
   flex: 1 1 18rem;
 }
 
+/*
+ * Bodies: the caption, then the sets as joined buttons, in one row; the tag input of a custom
+ * list has the row below to itself.
+ */
+#app .body-select-row {
+  display: flex;
+  flex-flow: row wrap;
+  align-items: center;
+  gap: 0.3em 0.6em;
+}
+
+#app .body-select-label {
+  font-size: 0.65em;
+  color: var(--acw-accent-2);
+  white-space: nowrap;
+}
+
+#app .body-select-sets {
+  display: flex;
+  flex-flow: row wrap;
+  row-gap: 0.3em;
+}
+
+#app .body-select-sets .button {
+  border-radius: 0;
+}
+
+#app .body-select-sets > :not(:first-child) .button {
+  margin-left: -1px;
+}
+
+#app .body-select-sets > :first-child .button {
+  border-radius: var(--bulma-radius-small) 0 0 var(--bulma-radius-small);
+}
+
+#app .body-select-sets > :last-child .button {
+  border-radius: 0 var(--bulma-radius-small) var(--bulma-radius-small) 0;
+}
+
+#app .body-select-sets .button:hover,
+#app .body-select-sets .button:focus-visible,
+#app .body-select-sets .button.is-primary {
+  z-index: 1;
+}
+
+/* The plus of Classic+ and Extended+: an icon, larger than the text it follows. */
+#app .body-select-plus {
+  margin-left: 0.15em;
+  font-size: 1.35em;
+  line-height: 1;
+}
+
+#app .body-select .tag-picker {
+  margin-top: 0.4em;
+}
+
 /* The Run button is anchored to the bottom right of the form. */
 #app .horizontal-form > .run-button {
   order: 3;
@@ -1130,6 +1186,11 @@
 #app .info-note-button:hover,
 #app .info-note-button:focus-visible {
   color: var(--acw-accent);
+}
+
+/* Every tooltip's text starts at its left edge, however many lines it runs to. */
+#app .b-tooltip .tooltip-content {
+  text-align: left;
 }
 
 /* Its top right corner stays beside the icon: it opens from there, down and to the left. */
@@ -1999,6 +2060,37 @@
 #app .moment-now:hover,
 #app .moment-now:focus-visible {
   border-bottom-style: solid;
+}
+
+/* The time the box does not take, small beside its label, so that both fit over the box. */
+#app .local-time-field > label {
+  max-width: none;
+  overflow: visible;
+  white-space: nowrap;
+}
+
+#app .local-time-other {
+  margin-left: 0.2em;
+  font-size: 0.78em;
+  color: var(--bulma-text);
+  opacity: 0.8;
+}
+
+#app .local-time-other-zone {
+  opacity: 0.7;
+}
+
+/* Beside a date-time: the UTC and ΔT checkboxes, level with the boxes. */
+#app .moment-scale {
+  align-self: flex-start;
+  margin: 1.35rem 0.75em 0 0;
+  padding: 0.25em 0;
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+#app .moment-scale .checkbox {
+  font-size: inherit;
 }
 
 #app .moment-now-zone {

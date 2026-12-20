@@ -16,6 +16,7 @@ import MomentFields from '../components/MomentFields.vue'
 import ViewFields from '../components/ViewFields.vue'
 import AyanamshaSelect from '../components/AyanamshaSelect.vue'
 import BodySelect from '../components/BodySelect.vue'
+import { initialBodies } from '../lib/bodySets'
 import UtcTime from '../components/UtcTime.vue'
 import ResultPanel from '../components/ResultPanel.vue'
 import DegreeValue from '../components/DegreeValue.vue'
@@ -30,7 +31,7 @@ const moment = useMomentForm()
 const view = useViewForm()
 const aya = useAyanamshaKey(() => view.ps)
 const form = reactive({
-  bodies: [...CORE_BODY_KEYS],
+  bodies: initialBodies('longitude_timeline', CORE_BODY_KEYS),
   unit: 'days' as 'days' | 'years',
   amount: 30,
   // Hourly: fine enough for the wheel to show the Moon moving smoothly.
@@ -124,7 +125,7 @@ const summary = computed(() => {
   <section class="view-page view-longitude-timeline">
 
     <ControlPanel>
-      <BodySelect v-model="form.bodies" :perspective="view.ps" />
+      <BodySelect v-model="form.bodies" view="longitude_timeline" :perspective="view.ps" />
       <MomentFields :form="moment" label="Start" />
       <ViewFields :form="view" hide-cs />
       <b-field grouped group-multiline>

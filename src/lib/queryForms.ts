@@ -24,13 +24,18 @@ export function useMomentForm(): MomentForm {
   return usePreferencesStore().moment
 }
 
+/** `scale=tt` when the moment given is Terrestrial Time. "Now" is always Universal Time. */
+export function scaleParams(form: MomentForm): Record<string, unknown> {
+  return form.tt && form.mode !== 'now' ? { scale: 'tt' } : {}
+}
+
 export function momentParams(form: MomentForm): Record<string, unknown> {
   switch (form.mode) {
     case 'jd':
-      return { jd: form.jd }
+      return { jd: form.jd, ...scaleParams(form) }
     case 'dt':
-      // No offset is sent: the API reads `dt` as UTC.
-      return { dt: form.dt }
+      // No offset is sent: the API reads `dt` as UTC, or as Terrestrial Time with `scale=tt`.
+      return { dt: form.dt, ...scaleParams(form) }
     default:
       return {}
   }
@@ -49,7 +54,7 @@ export function hourStartParams(form: MomentForm): { params: Record<string, unkn
   const reference = asked
   // A Julian Day starts at noon. The margin keeps a time already on the hour from slipping back one.
   const start = Math.floor((reference + 0.5) * 24 + 1e-6) / 24 - 0.5
-  return { params: form.mode === 'jd' ? { jd: start } : { dt: julToIsoDateTime(start) }, reference }
+  return { params: { ...(form.mode === 'jd' ? { jd: start } : { dt: julToIsoDateTime(start) }), ...scaleParams(form) }, reference }
 }
 
 /** Where a span starts: the moment given (none), or the Sun's last upper (`mc`) or lower (`ic`) crossing of the meridian. */

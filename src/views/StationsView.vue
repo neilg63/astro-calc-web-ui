@@ -9,11 +9,12 @@ import RunButton from '../components/RunButton.vue'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useEndpoint } from '../api/useEndpoint'
-import { useMomentForm } from '../lib/queryForms'
+import { scaleParams, useMomentForm } from '../lib/queryForms'
 import { currentJulianDay, dateTimeStringToJul, julToIsoDateTime } from '../lib/julian-date'
 import { useReferenceStore } from '../stores/reference'
 import MomentFields from '../components/MomentFields.vue'
 import BodySelect from '../components/BodySelect.vue'
+import { initialBodies } from '../lib/bodySets'
 import UtcTime from '../components/UtcTime.vue'
 import ResultPanel from '../components/ResultPanel.vue'
 import { formatDaysHoursMinutes, round } from '../lib/format'
@@ -63,7 +64,9 @@ const fullscreen = useFullscreen(drawing)
 const reference = useReferenceStore()
 onMounted(() => reference.loadAll())
 const moment = useMomentForm()
-const bodies = reactive({ keys: [...OUTER_PLANETS] })
+/** The Sun and the Moon are never retrograde: the sets are offered without them. */
+const NO_STATIONS = ['su', 'mo']
+const bodies = reactive({ keys: initialBodies('stations', OUTER_PLANETS, { exclude: NO_STATIONS }) })
 
 /**
  * How the listing's range is given. Years or days ahead of the moment, starting some days
@@ -308,11 +311,11 @@ function submit() {
   listedAt.value = at
   if (listing.mode === 'years' || listing.mode === 'days') {
     const before = daysBefore.value ?? 0
-    run({ bodies: bodies.keys, jd: jd6(at - before), days: Number((daysAhead.value + before).toFixed(4)) })
+    run({ bodies: bodies.keys, jd: jd6(at - before), days: Number((daysAhead.value + before).toFixed(4)), ...scaleParams(moment) })
     return
   }
   const start = listing.mode === 'dt' ? dateTimeStringToJul(startDt.value) : startJd.value
-  run({ bodies: bodies.keys, jd: jd6(isNumber(start) ? start : at - START_DAYS_BEFORE), jd2: jd6(at) })
+  run({ bodies: bodies.keys, jd: jd6(isNumber(start) ? start : at - START_DAYS_BEFORE), jd2: jd6(at), ...scaleParams(moment) })
 }
 
 /** Rows on a page of the tables: the setting, which also hides the pagination of a short table. */
@@ -323,7 +326,7 @@ const perPage = usePerPage()
   <section class="view-page view-stations">
 
   <ControlPanel>
-    <BodySelect v-if="pane === 'stations'" v-model="bodies.keys" />
+    <BodySelect v-if="pane === 'stations'" v-model="bodies.keys" view="stations" :exclude="NO_STATIONS" />
     <MomentFields :form="moment" />
     <b-field v-if="pane === 'stations'" class="listing-fields" label="Listing" grouped group-multiline>
       <b-field class="listing-mode" label="Listing mode" label-position="on-border">

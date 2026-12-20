@@ -17,6 +17,7 @@ import MomentFields from '../components/MomentFields.vue'
 import LocationFields from '../components/LocationFields.vue'
 import HistoricFields from '../components/HistoricFields.vue'
 import BodySelect from '../components/BodySelect.vue'
+import { initialBodies } from '../lib/bodySets'
 import ResultPanel from '../components/ResultPanel.vue'
 import DegreeValue from '../components/DegreeValue.vue'
 import PointsList from '../components/PointsList.vue'
@@ -54,7 +55,7 @@ const prefs = usePreferencesStore()
 const moment = useMomentForm()
 const historic = useHistoricForm()
 const form = reactive({
-  bodies: [...TRANSPOSED_BODY_KEYS],
+  bodies: initialBodies('transposed_positions', TRANSPOSED_BODY_KEYS),
   ps: 'topo' as TransposedPerspective,
   /** The Positions pane: whether the speeds are shown. */
   speeds: false,
@@ -120,7 +121,7 @@ function submit() {
 <template>
   <section class="view-page view-transposed-positions">
     <ControlPanel>
-      <BodySelect v-model="form.bodies" />
+      <BodySelect v-model="form.bodies" view="transposed_positions" />
       <MomentFields :form="moment" />
       <LocationFields />
       <HistoricFields :form="historic" :hide-place="form.ps !== 'topo'" />

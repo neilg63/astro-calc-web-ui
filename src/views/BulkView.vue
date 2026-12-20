@@ -15,6 +15,7 @@ import { aspectsParam, momentParams, useMomentForm } from '../lib/queryForms'
 import { usePreferencesStore, type AspectDef } from '../stores/preferences'
 import MomentFields from '../components/MomentFields.vue'
 import BodySelect from '../components/BodySelect.vue'
+import { initialBodies } from '../lib/bodySets'
 import AyanamshaSelect from '../components/AyanamshaSelect.vue'
 import AspectName from '../components/AspectName.vue'
 import { divergenceBetween } from '../lib/aspects'
@@ -54,8 +55,8 @@ const form = reactive({
   kind: 'charts' as BulkKind,
   source: 'json' as 'json' | 'sheet',
   body: EXAMPLES.charts,
-  bodies: [...CORE_BODY_KEYS],
-  bodies2: [] as string[],
+  bodies: initialBodies('bulk.a', CORE_BODY_KEYS),
+  bodies2: initialBodies('bulk.b', []),
   ps: 'topo' as 'geo' | 'topo',
   tags: '',
   prog: '',
@@ -218,8 +219,8 @@ const perPage = usePerPage()
           <option value="many-to-many">Aspects: many to many</option>
         </b-select>
       </b-field>
-      <BodySelect v-model="form.bodies" :label="isAspects ? 'Bodies (chart A)' : 'Bodies'" />
-      <BodySelect v-if="isAspects" v-model="form.bodies2" label="Bodies (chart B, empty = same)" />
+      <BodySelect v-model="form.bodies" view="bulk.a" :label="isAspects ? 'Bodies (chart A)' : 'Bodies'" />
+      <BodySelect v-if="isAspects" v-model="form.bodies2" view="bulk.b" label="Bodies (chart B, empty = same)" />
       <b-field label="Perspective" label-position="on-border">
         <b-select size="is-small" v-model="form.ps">
           <option value="topo">Topocentric</option>

@@ -18,6 +18,10 @@ export interface MomentChoice {
   /** `YYYY-MM-DDThh:mm:ss`, read as UTC. */
   dt: string
   jd: number
+  /** Whether a date-time or Julian Day given is Terrestrial Time (TT), not Universal Time. */
+  tt: boolean
+  /** Whether a date-time is typed as UTC even where the place's local time is known. */
+  utc: boolean
 }
 
 /** A place chosen from the place search, with the coordinates it set and its time zone. */
@@ -65,6 +69,15 @@ export interface HistoricChoice {
   tzManual: boolean
 }
 
+/** A ready-made set of bodies, or `custom` for a list chosen body by body. */
+export type BodySetKey = 'lights' | 'classic' | 'classic_plus' | 'extended' | 'extended_plus' | 'custom'
+
+/** The bodies chosen on one page: a set, and the custom list kept for when `custom` is chosen. */
+export interface BodyChoice {
+  set: BodySetKey
+  custom: string[]
+}
+
 export interface PreferencesState {
   /** The API server: set when the site is built (see `API_BASE`), never chosen by the user. */
   apiBase: string
@@ -109,6 +122,8 @@ export interface PreferencesState {
   formMinimised: boolean
   /** Rows on a page of a result table; a table of no more rows shows no pagination controls. */
   perPage: number
+  /** The bodies chosen on each page, by the page's id (`positions`, `nakshatras.timeline`). */
+  bodySets: Record<string, BodyChoice>
 }
 
 /** 2: the default perspective became topocentric. 3: the default aspect orbs were halved. 4: pages recalculate by themselves. */
@@ -133,7 +148,7 @@ function defaults(): PreferencesState {
     dateFormat: 'auto',
     timeFormat: 'auto',
     tzOffsetHours: 0,
-    moment: { mode: 'now', dt: '', jd: 2451545.0 },
+    moment: { mode: 'now', dt: '', jd: 2451545.0, tt: false, utc: false },
     historic: { mode: 'dt', dt: '2000-01-01T12:00:00', jd: 2451545.0, ...DEFAULT_PLACE, place: null, tzOffset: null, tzManual: false },
     cs: 'ecl',
     ps: 'topo',
@@ -154,6 +169,7 @@ function defaults(): PreferencesState {
     autoRecalc: true,
     formMinimised: false,
     perPage: 120,
+    bodySets: {},
   }
 }
 

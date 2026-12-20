@@ -28,7 +28,7 @@ const basis = useTimeBasis()
 const momentText = computed(() => {
   const m = prefs.moment
   if (m.mode === 'now') return 'Now'
-  if (m.mode === 'jd') return `JD ${m.jd}`
+  if (m.mode === 'jd') return `JD ${m.jd}${m.tt ? ' TT' : ''}`
   const jd = dateTimeStringToJul(m.dt)
   if (jd === null) return m.dt
   return basis.offset.value === null ? `${julToDateTimeString(jd)} UTC` : dates.dateTime(jd, basis.offset.value)
@@ -36,7 +36,7 @@ const momentText = computed(() => {
 const momentNote = computed(() => {
   const m = prefs.moment
   if (m.mode === 'now') return 'The present moment'
-  if (m.mode === 'jd') return 'Julian Day (UT)'
+  if (m.mode === 'jd') return m.tt ? 'Julian Day (TT)' : 'Julian Day (UT)'
   const jd = dateTimeStringToJul(m.dt)
   if (jd === null) return ''
   return basis.offset.value === null ? 'UTC' : `Local time (${basis.offsetLabel.value}) · ${julToDateTimeString(jd)} UTC`

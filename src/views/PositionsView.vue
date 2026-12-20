@@ -16,6 +16,7 @@ import AyanamshaList from '../components/AyanamshaList.vue'
 import AyanamshaSelect from '../components/AyanamshaSelect.vue'
 import BodyKey from '../components/BodyKey.vue'
 import BodySelect from '../components/BodySelect.vue'
+import { initialBodies } from '../lib/bodySets'
 import DegreeValue from '../components/DegreeValue.vue'
 import MomentFields from '../components/MomentFields.vue'
 import PointsList from '../components/PointsList.vue'
@@ -73,7 +74,7 @@ const blurb = computed(() => TABS[activeTab.value]!.blurb)
 
 const moment = useMomentForm()
 const view = useViewForm()
-const form = reactive({ bodies: [...CORE_BODY_KEYS], paired: false })
+const form = reactive({ bodies: initialBodies('positions', CORE_BODY_KEYS), paired: false })
 /** The last tab lists the phenomena, which depend on the bodies and the moment alone. */
 const isPhenomena = computed(() => mode.value === 'phenomena')
 /** Every tab between the first and the last shows the extended positions. */
@@ -287,7 +288,7 @@ function submit() {
   <section class="view-page view-positions" :class="`is-${mode}`">
 
     <ControlPanel>
-      <BodySelect v-model="form.bodies" :perspective="view.ps" />
+      <BodySelect v-model="form.bodies" view="positions" :perspective="view.ps" />
       <MomentFields :form="moment" />
       <ViewFields v-if="!isPhenomena" :form="view" :hide-cs="mode !== 'positions'" :location-required="isExtended && onEarth" />
       <template v-if="!isPhenomena && ayanamshaApplies(view.ps)">

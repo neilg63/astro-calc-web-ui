@@ -15,6 +15,7 @@ import PerspectiveSelect from '../components/PerspectiveSelect.vue'
 import MomentFields from '../components/MomentFields.vue'
 import LocationFields from '../components/LocationFields.vue'
 import BodySelect from '../components/BodySelect.vue'
+import { initialBodies } from '../lib/bodySets'
 import AspectWheel from '../components/AspectWheel.vue'
 import AspectName from '../components/AspectName.vue'
 import AspectOrbsEditor from '../components/AspectOrbsEditor.vue'
@@ -25,7 +26,7 @@ import type { AspectMatch, AspectTarget, BodyPosition } from '../api/types'
 
 const moment = useMomentForm()
 const prefs = usePreferencesStore()
-const bodies = reactive({ keys: [...CORE_BODY_KEYS] })
+const bodies = reactive({ keys: initialBodies('aspects', CORE_BODY_KEYS) })
 const ps = reactive({ value: (prefs.ps === 'local' ? 'topo' : prefs.ps) as PerspectiveKey })
 /** `/aspects` takes every perspective; local space would only repeat topocentric. */
 const ASPECT_PERSPECTIVES = PERSPECTIVES.map((p) => p.key).filter((key) => key !== 'local')
@@ -79,7 +80,7 @@ const perPage = usePerPage()
   <section class="view-page view-aspects">
 
   <ControlPanel>
-    <BodySelect v-model="bodies.keys" :perspective="ps.value" />
+    <BodySelect v-model="bodies.keys" view="aspects" :perspective="ps.value" />
     <MomentFields :form="moment" />
     <PerspectiveSelect v-model="ps.value" :allow="ASPECT_PERSPECTIVES" />
     <LocationFields v-if="ps.value === 'topo'" />

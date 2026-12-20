@@ -4,6 +4,7 @@ import axios from 'axios'
 import { fetchZoneInfo, formatOffsetClock, parseOffsetClock, type ZoneInfo } from '../api/geotz'
 import { dateTimeStringToJul, julToIsoDateTime } from '../lib/julian-date'
 import { currentPlace, type PlaceTarget } from '../stores/preferences'
+import { useDateFormat } from '../lib/dateFormat'
 
 /**
  * The form's UTC date-time as clock time at the chosen place, with its offset from UTC as
@@ -12,8 +13,21 @@ import { currentPlace, type PlaceTarget } from '../stores/preferences'
  * own until the box is cleared or another place is chosen, and the clock time then stays as
  * it is while UTC moves. Renders nothing unless a place with a time zone is chosen and the
  * form is in date-time mode.
+ *
+ * The box takes one of the two and the other is shown small beside its label, in the form
+ * the settings ask for: clock time is typed and UTC shown, or with `utc` the other way round.
  */
-const props = defineProps<{ target: PlaceTarget; form: { mode: string; dt: string } }>()
+const props = defineProps<{
+  target: PlaceTarget
+  form: { mode: string; dt: string }
+  /** The box takes UTC, and the clock time is what is shown beside the label. */
+  utc?: boolean
+  /** What the form's own time is called where it is not UTC: `TT`. */
+  scaleName?: string
+}>()
+const dates = useDateFormat()
+/** `failed`: whether the time-zone service is not answering, so that the form can offer UTC itself. */
+const emit = defineEmits<{ failed: [boolean] }>()
 
 const EDIT_DELAY_MS = 500
 
@@ -33,6 +47,7 @@ const manualOffset = computed<number | null>({
 })
 const offsetText = ref('')
 const failed = ref(false)
+watch(failed, (value) => emit('failed', value))
 /** A clock time to hold on to when returning from a hand-typed offset to the zone's own. */
 let keepClock = ''
 let timer: ReturnType<typeof setTimeout> | undefined
@@ -151,10 +166,26 @@ function onOffset(value: string | number | undefined) {
   if (utc) props.form.dt = utc
 }
 
+const scale = computed(() => props.scaleName ?? 'UTC')
 const label = computed(() => {
+  if (props.utc) return `Date-time (${scale.value})`
   if (manualOffset.value !== null) return 'Local time'
   return zoneNow.value ? `Local time (${zoneNow.value.abbreviation})` : 'Local time'
 })
+
+/** The time the box does not take, beside the label: the moment and what it is in. */
+const other = computed(() => {
+  const jd = dateTimeStringToJul(props.form.dt)
+  if (jd === null) return null
+  if (!props.utc) return { text: dates.dateTime(jd, 0), zone: scale.value }
+  const offset = manualOffset.value ?? zoneNow.value?.gmt_offset
+  if (offset === undefined) return null
+  return { text: dates.dateTime(jd, offset), zone: manualOffset.value === null ? (zoneNow.value?.abbreviation ?? 'local') : 'local' }
+})
+
+function onUtc(value: string | number | undefined) {
+  props.form.dt = String(value ?? '')
+}
 
 onBeforeUnmount(() => {
   clearTimeout(timer)
@@ -166,12 +197,15 @@ onBeforeUnmount(() => {
   <template v-if="place">
     <b-field
       class="local-time-field"
-      :label="label"
       label-position="on-border"
       :type="failed ? 'is-danger' : undefined"
-      :title="failed ? 'The time-zone service did not answer' : `Clock time in ${place.text} (${place.zone})`"
+      :title="failed ? 'The time-zone service did not answer' : utc ? `Read as ${scale}, not local time` : `Clock time in ${place.text} (${place.zone})`"
     >
-      <b-input size="is-small" :model-value="local" type="datetime-local" step="1" @update:model-value="onEdit" />
+      <template #label>
+        {{ label }}<span v-if="other" class="local-time-other"> {{ other.text }} <span class="local-time-other-zone">{{ other.zone }}</span></span>
+      </template>
+      <b-input v-if="utc" size="is-small" :model-value="form.dt" type="datetime-local" step="1" @update:model-value="onUtc" />
+      <b-input v-else size="is-small" :model-value="local" type="datetime-local" step="1" @update:model-value="onEdit" />
     </b-field>
     <b-field
       class="utc-offset-field"

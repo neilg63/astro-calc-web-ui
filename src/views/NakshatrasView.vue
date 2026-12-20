@@ -19,6 +19,7 @@ import MomentFields from '../components/MomentFields.vue'
 import RangeEndFields from '../components/RangeEndFields.vue'
 import LocationFields from '../components/LocationFields.vue'
 import BodySelect from '../components/BodySelect.vue'
+import { initialBodies } from '../lib/bodySets'
 import BodyKey from '../components/BodyKey.vue'
 import DegreeValue from '../components/DegreeValue.vue'
 import RowsPerPage from '../components/RowsPerPage.vue'
@@ -61,15 +62,17 @@ onMounted(() => reference.loadAll())
 const DEFAULT_AYANAMSHA = 'tc'
 
 /** The nine grahas, in their traditional order: each has a nakshatra, the Moon's being the birth star. */
-const GRAHAS = ['su', 'mo', 'ma', 'me', 'ju', 've', 'sa', 'ra', 'ke']
+const GRAHAS = ['su', 'mo', 'ma', 'me', 'ju', 've', 'sa', 'ke', 'ra']
+/** The timeline's own: the Moon first, then the Sun. */
+const TIMELINE_BODIES = ['mo', 'su']
 
 // The page keeps its own ayanamsha: a nakshatra always has one, whatever zodiac the other
 // pages are set to. Each pane keeps its own bodies: all the grahas at a moment, but for the
 // timeline the Moon and the Sun, the two that go through the nakshatras in order. The
 // timeline's count is once round.
 const form = reactive({
-  bodies: [...GRAHAS],
-  timelineBodies: ['mo', 'su'],
+  bodies: initialBodies('nakshatras.moment', GRAHAS),
+  timelineBodies: initialBodies('nakshatras.timeline', TIMELINE_BODIES, { order: TIMELINE_BODIES }),
   aya: prefs.ayanamshas[0] ?? DEFAULT_AYANAMSHA,
   num: 27,
 })
@@ -201,7 +204,7 @@ function submit() {
 <template>
   <section class="view-page view-nakshatras">
     <ControlPanel>
-      <BodySelect v-model="bodies" perspective="geo" />
+      <BodySelect :key="tab" v-model="bodies" :view="`nakshatras.${tab}`" :order="tab === 'moment' ? undefined : TIMELINE_BODIES" perspective="geo" />
       <MomentFields :form="moment" />
       <RangeEndFields v-if="tab === 'timeline'" :form="rangeEnd" />
       <b-field grouped group-multiline>

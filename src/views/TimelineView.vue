@@ -17,6 +17,7 @@ import ViewFields from '../components/ViewFields.vue'
 import AyanamshaFields from '../components/AyanamshaFields.vue'
 import AyanamshaList from '../components/AyanamshaList.vue'
 import BodySelect from '../components/BodySelect.vue'
+import { initialBodies } from '../lib/bodySets'
 import UtcTime from '../components/UtcTime.vue'
 import ResultPanel from '../components/ResultPanel.vue'
 import DegreeValue from '../components/DegreeValue.vue'
@@ -31,7 +32,7 @@ const moment = useMomentForm()
 const view = useViewForm()
 // The shared choice; tropical while the perspective is away from the Earth.
 const aya = useAyanamshaChoice(() => view.ps)
-const bodies = reactive({ keys: [...CORE_BODY_KEYS] })
+const bodies = reactive({ keys: initialBodies('timeline', CORE_BODY_KEYS) })
 const span = reactive({ unit: 'days' as 'days' | 'years', amount: 15, pd: 2 })
 // The Sun crosses the meridian of a place on the Earth: there is no such start from another centre.
 const solarRef = useSolarRef()
@@ -113,7 +114,7 @@ const perPage = usePerPage()
   <section class="view-page view-timeline">
 
   <ControlPanel>
-    <BodySelect v-model="bodies.keys" :perspective="view.ps" />
+    <BodySelect v-model="bodies.keys" view="timeline" :perspective="view.ps" />
     <MomentFields :form="moment" label="Start" />
     <ViewFields :form="view" />
     <AyanamshaFields v-if="ayanamshaApplies(view.ps)" v-model="aya" show-sidereal />
